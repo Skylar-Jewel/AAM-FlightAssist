@@ -4,127 +4,235 @@ import plotly.express as px
 
 from monitoring.rules_engine import evaluate_telemetry
 from simulation.telemetry_generator import generate_telemetry
+from ai.openrouter import generate_flight_assessment
 
+
+#Page configuration
 st.set_page_config(
-    page_title="AAM Assist AI",
+    page_title="AeroAssist AI",
     layout="wide"
 )
 
-st.title("AAM Assist AI")
-st.caption("AI-Powered AAM Flight Decision Support")
+st.title("AeroAssist AI")
+st.caption(
+    "Intelligent Flight Monitoring and Decision Support "
+    "for Advanced Air Mobility"
+)
 
-#Initialize simulated aircraft measurements
-if "battery_temp" not in st.session_state:
-    st.session_state.battery_temp = 38
+st.info(
+    "Demonstration environment: all aircraft measurements "
+    "are simulated. This application does not provide "
+    "certified aircraft operating limits or flight authorization."
+)
 
-if "battery" not in st.session_state:
-    st.session_state.battery = 85
 
-if "wind" not in st.session_state:
-    st.session_state.wind = 12
+#Session State
+if "telemetry" not in st.session_state:
+    st.session_state.telemetry = generate_telemetry("normal")
 
-if "motor_temp" not in st.session_state:
-    st.session_state.motor_temp = 65
+if "assessment" not in st.session_state:
+    st.session_state.assessment = None
 
-#Scenario controls
+
+#Simulation controls
 st.sidebar.header("Simulation Controls")
 
-if st.sidebar.button("Normal Flight"):
-    st.session_state.battery_temp = 38
-    st.session_state.battery = 85
-    st.session_state.wind = 12
-    st.session_state.motor_temp = 65
+scenario_options = {
+    "Normal Flight": "normal",
+    "Battery Overheating": "battery_failure",
+    "Weather Deterioration": "weather",
+    "Motor Failure": "motor_failure",
+    "Sensor Failure": "sensor_failure",
+    "Multiple Abnormalities": "combined"
+}
 
-if st.sidebar.button("Battery Overheating"):
-    st.session_state.battery_temp = 58
+selected_scenario = st.sidebar.selectbox(
+    "Select Flight Scenario",
+    list(scenario_options.keys())
+)
 
-if st.sidebar.button("Weather Deterioration"):
-    st.session_state.wind = 28
+if st.sidebar.button("Generate Telemetry", use_container_width=True):
 
-if st.sidebar.button("Multiple Abnormalities"):
-    st.session_state.battery_temp = 58
-    st.session_state.wind = 28
-    st.session_state.motor_temp = 90
+    scenario = scenario_options[selected_scenario]
 
-#Current aircraft measurements
+    st.session_state.telemetry = generate_telemetry(scenario)
+
+    # Clear previous AI assessment when new telemetry arises
+    st.session_state.assessment = None
+
+    st.rerun()
+
+
+#Process telemetry----------
+data = st.session_state.telemetry
+
+# Evaluate telemetry using rules
+alerts = evaluate_telemetry(data)
+
+critical_alerts = [
+    alert for alert in alerts
+    if alert["severity"] == "critical"
+]
+
+warning_alerts = [
+    alert for alert in alerts
+    if alert["severity"] == "warning"
+]
+
+
+#Situation overview--------------
+st.subheader("Flight Situation Overview")
+
+col1, col2, col3 = st.columns(3)
+
+if critical_alerts:
+    col1.metric("System Status", "CRITICAL")
+elif warning_alerts:
+    col1.metric("System Status", "WARNING")
+else:
+    col1.metric("System Status", "NORMAL")
+
+col2.metric("Critical Alerts", len(critical_alerts))
+col3.metric("Warning Alerts", len(warning_alerts))
+
+
+#Aircraft telemetry------------------------
 st.subheader("Aircraft Telemetry")
 
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Battery Temperature",
-            f"{st.session_state.battery_temp} °C")
+col1.metric(
+    "Battery Temperature",
+    f"{data['battery_temp']} °C"
+)
 
-col2.metric("Battery Charge",
-            f"{st.session_state.battery}%")
+col2.metric(
+    "Battery Charge",
+    f"{data['battery']}%"
+)
 
-col3.metric("Wind Speed",
-            f"{st.session_state.wind} kts")
+col3.metric(
+    "Wind Speed",
+    f"{data['wind']} kts"
+)
 
-col4.metric("Motor Temperature",
-            f"{st.session_state.motor_temp} °C")
+col4.metric(
+    "Motor Temperature",
+    f"{data['motor_temp']} °C"
+)
 
-#Basic monitoring rules
-data = {
-    "battery_temp": st.session_state.battery_temp,
-    "wind": st.session_state.wind,
-    "motor_temp": st.session_state.motor_temp
-}
+col5, col6, col7 = st.columns(3)
 
-alerts = evaluate_telemetry(data)
+col5.metric(
+    "Altitude",
+    f"{data['altitude']}"
+)
 
-for alert in alerts:
-    st.warning(alert["message"])
+col6.metric(
+    "Aircraft Speed",
+    f"{data['speed']}"
+)
 
-if not alerts:
-    st.success("No abnormal conditions detected.")
+col7.metric(
+    "Sensor Status",
+    data["sensor_status"].upper()
+)
 
-telemetry = pd.DataFrame({
-    "Parameter": [
-        "Battery Temperature",
-        "Battery Charge",
-        "Wind Speed",
-        "Motor Temperature"
+
+#Visualize telemetry----------------
+st.subheader("Temperature Monitoring")
+
+temperature_data = pd.DataFrame({
+    "Component": [
+        "Battery",
+        "Motor"
     ],
-    "Value": [
-        st.session_state.battery_temp,
-        st.session_state.battery,
-        st.session_state.wind,
-        st.session_state.motor_temp
+    "Temperature (°C)": [
+        data["battery_temp"],
+        data["motor_temp"]
     ]
 })
 
 fig = px.bar(
-    telemetry,
-    x="Parameter",
-    y="Value",
-    title="Current Aircraft Measurements"
+    temperature_data,
+    x="Component",
+    y="Temperature (°C)",
+    title="Simulated Component Temperatures",
+    text="Temperature (°C)"
+)
+
+fig.update_layout(
+    yaxis_title="Temperature (°C)",
+    xaxis_title="Aircraft Component"
 )
 
 st.plotly_chart(fig, use_container_width=True)
 
 
+# Monitoring alerts
+st.subheader("Monitoring Alerts")
+
+if critical_alerts:
+    for alert in critical_alerts:
+        st.error(
+            f"CRITICAL — {alert['type']}: {alert['message']}"
+        )
+
+if warning_alerts:
+    for alert in warning_alerts:
+        st.warning(
+            f"WARNING — {alert['type']}: {alert['message']}"
+        )
+
+if not alerts:
+    st.success(
+        "No abnormalities detected by the current demonstration monitoring rules."
+    )
 
 
-#Sidebar -
-#Includes manual generation button, in later iterations we can introduce timed updates
-st.sidebar.subheader("Aircraft Scenarios")
+#AI powered flight assessing
+st.divider()
 
-scenario = st.sidebar.selectbox(
-    "Select scenario",
-    [
-        "normal",
-        "battery_failure",
-        "weather",
-        "motor_failure",
-        "sensor_failure",
-        "combined"
-    ]
+st.subheader("AeroAssist AI Assessment")
+
+st.write(
+    "Use the AI assistant to interpret the simulated telemetry "
+    "and monitoring alerts, explain potential implications, "
+    "and identify appropriate verification steps."
 )
 
-if st.sidebar.button("Generate Telemetry"):
-    data = generate_telemetry(scenario)
+if st.button(
+    "Analyze Flight Conditions with AI",
+    type="primary",
+    use_container_width=True
+):
 
-    st.session_state.battery_temp = data["battery_temp"]
-    st.session_state.battery = data["battery"]
-    st.session_state.wind = data["wind"]
-    st.session_state.motor_temp = data["motor_temp"]
+    with st.spinner("AeroAssist AI is analyzing the telemetry..."):
+
+        try:
+            result = generate_flight_assessment(
+                data,
+                alerts
+            )
+
+            st.session_state.assessment = result
+
+        except Exception as error:
+            st.error(f"AI assessment failed: {error}")
+
+
+# Display assessment if one exists
+if st.session_state.assessment:
+
+    st.markdown("### AI-Generated Assessment")
+
+    st.markdown(st.session_state.assessment)
+
+
+#Footer
+st.divider()
+
+st.caption(
+    "AeroAssist AI | Advanced Air Mobility Hackathon "
+    "| Simulated Demonstration"
+)

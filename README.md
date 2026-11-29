@@ -220,40 +220,40 @@ The test generates telemetry for the selected scenario, evaluates it using the m
 
 To test a different scenario, change 'scenario' . 
 
-##Current Development Status
+## Current Development Status
 
 The current prototype includes:
 
--Modular Python application structure.
+-  Modular Python application structure.
 
--Interactive Streamlit dashboard.
+-  Interactive Streamlit dashboard.
 
--Scenario-based telemetry generation.
+-  Scenario-based telemetry generation.
 
--Deterministic monitoring and alert generation.
+-  Deterministic monitoring and alert generation.
 
--OpenRouter API integration with Claude.
+-  OpenRouter API integration with Claude.
 
--Structured, context-aware AI flight assessments.
+-  Structured, context-aware AI flight assessments.
 
--Independent AI assessment testing.
+-  Independent AI assessment testing.
 
-##Potential Future Development
+## Potential Future Development
 
--Integration of live or external weather data.
+-  Integration of live or external weather data.
 
--More realistic aircraft and propulsion-system simulation.
+-  More realistic aircraft and propulsion-system simulation.
 
--Historical telemetry and trend analysis.
+-  Historical telemetry and trend analysis.
 
--Additional abnormal-flight and emergency scenarios.
+-  Additional abnormal-flight and emergency scenarios.
 
--Retrieval-augmented generation (RAG) using aviation reference documentation.
+-  Retrieval-augmented generation (RAG) using aviation reference documentation.
 
--Google Gemini integration and model comparison.
+-  Google Gemini integration and model comparison.
 
--Improved alert prioritization and explainability.
+-  Improved alert prioritization and explainability.
 
--Deployment to Google Cloud.
+-  Deployment to Google Cloud.
 
--Expanded automated testing and validation.
+-  Expanded automated testing and validation.

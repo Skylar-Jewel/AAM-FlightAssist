@@ -9,11 +9,11 @@ from ai.openrouter import generate_flight_assessment
 
 #Page configuration
 st.set_page_config(
-    page_title="AeroAssist AI",
+    page_title="AAM FlightAssist AI",
     layout="wide"
 )
 
-st.title("AeroAssist AI")
+st.title("AAM FlightAssist AI")
 st.caption(
     "Intelligent Flight Monitoring and Decision Support "
     "for Advanced Air Mobility"
@@ -102,42 +102,49 @@ st.subheader("Aircraft Telemetry")
 col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
-    "Battery Temperature",
-    f"{data['battery_temp']} °C"
+    "Altitude",
+    f"{data['altitude_ft']:,} ft"
 )
 
 col2.metric(
-    "Battery Charge",
-    f"{data['battery']}%"
+    "Airspeed",
+    f"{data['airspeed_kt']} kt"
 )
 
 col3.metric(
-    "Wind Speed",
-    f"{data['wind']} kts"
+    "Vertical Speed",
+    f"{data['vertical_speed_fpm']} ft/min"
 )
 
 col4.metric(
-    "Motor Temperature",
-    f"{data['motor_temp']} °C"
+    "Wind Speed",
+    f"{data['wind_kt']} kt"
 )
 
 col5, col6, col7 = st.columns(3)
 
 col5.metric(
-    "Altitude",
-    f"{data['altitude']}"
+    "Battery Temperature",
+    f"{data['battery_temp_c']} °C"
 )
 
 col6.metric(
-    "Aircraft Speed",
-    f"{data['speed']}"
+    "Battery Charge",
+    f"{data['battery_pct']}%"
 )
 
 col7.metric(
-    "Sensor Status",
-    data["sensor_status"].upper()
+    "Motor Temperature",
+    f"{data['motor_temp_c']} °C"
 )
 
+st.write(
+    f"**Flight Phase:** {data['flight_phase'].title()}"
+)
+
+st.write(
+    f"**Propulsion Status:** {data['motor_status'].title()}"
+)
 
 #Visualize telemetry----------------
 st.subheader("Temperature Monitoring")
@@ -148,8 +155,8 @@ temperature_data = pd.DataFrame({
         "Motor"
     ],
     "Temperature (°C)": [
-        data["battery_temp"],
-        data["motor_temp"]
+        data["battery_temp_c"],
+        data["motor_temp_c"]
     ]
 })
 
@@ -193,7 +200,7 @@ if not alerts:
 #AI powered flight assessing
 st.divider()
 
-st.subheader("AeroAssist AI Assessment")
+st.subheader("AAM FlightAssist AI Assessment")
 
 st.write(
     "Use the AI assistant to interpret the simulated telemetry "
@@ -207,7 +214,7 @@ if st.button(
     use_container_width=True
 ):
 
-    with st.spinner("AeroAssist AI is analyzing the telemetry..."):
+    with st.spinner("Flight Assist AI is analyzing the telemetry..."):
 
         try:
             result = generate_flight_assessment(
@@ -233,6 +240,6 @@ if st.session_state.assessment:
 st.divider()
 
 st.caption(
-    "AeroAssist AI | Advanced Air Mobility Hackathon "
+    "AAM FlightAssist AI | Advanced Air Mobility Hackathon "
     "| Simulated Demonstration"
 )

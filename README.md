@@ -1,4 +1,4 @@
-#AAM FlightAssist AI — Advanced Air Mobility Flight Assistant
+### AAM FlightAssist AI — Advanced Air Mobility Flight Assistant
 
 AAM Flight Assist AI is an AI-powered flight monitoring and decision-support prototype for Advanced Air Mobility (AAM). It combines simulated aircraft telemetry, deterministic monitoring rules, and a large language model (LLM) to help operators interpret aircraft conditions and understand potential system abnormalities.
 

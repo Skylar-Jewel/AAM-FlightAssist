@@ -351,16 +351,19 @@ fig.update_layout(
     xaxis_title="Aircraft Component",
     yaxis_title="Temperature (°C)",
     showlegend=False,
-    margin=dict(l=20, r=20, t=60, b=20),
+    margin=dict(l=20, r=20, t=80, b=20),
     height=350
 )
 
 # Customize bars and axes
 fig.update_traces(
-    textposition="outside",
+    textposition="inside",
+    insidetextanchor="middle",
+    texttemplate="%{y:.1f} °C",
     textfont=dict(
-        color="#E6EDF7",
-        size=13
+        color="#FFFFFF",
+        size=20,
+        family="Arial"
     ),
     marker_line_width=0
 )

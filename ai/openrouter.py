@@ -31,8 +31,8 @@ MODEL = os.getenv(
 )
 
 REQUEST_TIMEOUT = 90
-MAX_TOKENS = 4000
-DEFAULT_RETRIEVAL_RESULTS = 5   #new
+MAX_TOKENS = 1800
+DEFAULT_RETRIEVAL_RESULTS = 3   #new
 
 #System Prompt - AI Instructions ----------------------
 SYSTEM_PROMPT = """

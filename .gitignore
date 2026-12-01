@@ -2,6 +2,7 @@
 __pycache__/
 *.py[cod]
 *.pyo
+*.pyc
 
 # Virtual environments
 .venv/
@@ -12,6 +13,7 @@ env/
 .env
 .env.*
 !.env.example
+connect-api-llm/.env
 
 # Separate starter repository
 connect-api-llm/
@@ -26,3 +28,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Generated RAG index
+vectorstore/

@@ -5,6 +5,7 @@ import time
 from textwrap import dedent
 
 from html import escape
+import re
 
 from monitoring.rules_engine import evaluate_telemetry
 from simulation.telemetry_generator import (
@@ -975,7 +976,15 @@ def render_assessment_report(assessment, telemetry, alerts):
     col4.metric("Warnings", warning_count)
 
     with st.container(border=True):
-        st.markdown(assessment)
+
+        formatted_assessment = normalize_assessment_markdown(
+            assessment
+        )
+
+        st.markdown(
+            formatted_assessment,
+            unsafe_allow_html=False,
+        )
 
 
 def request_assessment():
@@ -983,6 +992,22 @@ def request_assessment():
     skip advancing the simulation and the report uses the displayed tick."""
     st.session_state.assessment_requested = True
 
+def normalize_assessment_markdown(assessment):
+    """
+    Normalize numbered uppercase section titles into Markdown headings.
+    Prevents section titles from being interpreted as numbered lists.
+    """
+
+    assessment = assessment.strip()
+
+    # Convert numbered uppercase section titles into H2 headings.
+    assessment = re.sub(
+        r"(?m)^\s*(\d{1,2})\.\s+([A-Z][A-Z0-9 &()/–—-]{2,})\s*$",
+        lambda match: f"## {int(match.group(1)):02d}. {match.group(2).strip()}",
+        assessment,
+    )
+
+    return assessment
 # Live Dashboard
 @st.fragment(
     run_every="250ms" if st.session_state.simulation_running else None

@@ -18,13 +18,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Cloud Run configuration
-ENV PORT=8080
 ENV PYTHONUNBUFFERED=1
+ENV STREAMLIT_SERVER_HEADLESS=true
+ENV STREAMLIT_SERVER_ADDRESS=0.0.0.0
 
 EXPOSE 8080
 
-CMD ["streamlit", "run", "app.py", \
-     "--server.address=0.0.0.0", \
-     "--server.port=8080", \
-     "--server.headless=true"]
+CMD ["sh", "-c", "streamlit run app.py --server.address=0.0.0.0 --server.port=${PORT:-8080} --server.headless=true"]
 

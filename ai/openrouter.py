@@ -49,6 +49,7 @@ STYLE
 - Do not invent missing measurements or values.
 - Use consistent units and terminology.
 - Do not make operational decisions on behalf of a pilot.
+- Use H3 headings for subsections when appropriate.
 
 OUTPUT FORMAT
 

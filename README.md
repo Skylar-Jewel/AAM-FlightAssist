@@ -1,430 +1,217 @@
+# AAM FlightAssist AI
 
-# AAM FlightAssist AI — Advanced Air Mobility Flight Assistant
+**AI-Assisted Flight Monitoring and Decision Support for Advanced Air Mobility (AAM)**
 
-**An AI-powered flight monitoring and decision-support prototype for Advanced Air Mobility (AAM).**
+AAM FlightAssist AI is a demonstration application that combines simulated aircraft telemetry, deterministic monitoring rules, and an LLM-powered assessment workflow. It is designed to help users interpret simulated abnormal conditions, understand monitoring alerts, and identify information or system checks that may warrant further investigation.
 
-AAM FlightAssist AI explores how artificial intelligence can support operators of Advanced Air Mobility aircraft by making complex flight-system information easier to interpret. The platform combines simulated aircraft telemetry, deterministic monitoring algorithms, and large language model (LLM) reasoning to identify potential abnormalities and generate context-aware flight assessments.
+> **Safety notice:** This project is a hackathon demonstration. Aircraft measurements and monitoring thresholds are simulated and illustrative; they are not certified aircraft operating limits. The application is not an aircraft control system, flight authority, or replacement for pilots, approved aircraft procedures, or emergency checklists. It must not be used to authorize takeoff, landing, or continued flight.
 
-Designed around emerging AAM and electric vertical takeoff and landing (eVTOL) operations, the project focuses on scenarios involving battery conditions, propulsion degradation, abnormal weather, sensor failures, and other irregular flight conditions.
+## Features
 
-The goal is to bridge the gap between raw aircraft telemetry and actionable operational understanding through an intuitive interface and AI-assisted decision support.
+- **Interactive Streamlit dashboard** for viewing simulated aircraft telemetry and monitoring status.
+- **Manual and automatic telemetry modes** for exploring individual scenarios or observing telemetry updates over time.
+- **Scenario-based simulation** for demonstrating normal and abnormal aircraft/system conditions.
+- **Deterministic monitoring engine** that evaluates telemetry against predefined demonstration rules and generates alerts.
+- **On-demand AI flight assessment** that interprets the currently displayed telemetry and monitoring alerts when the user requests a report.
+- **Assessment history** that retains the latest reports during the current Streamlit session.
+- **Retrieval-augmented generation (RAG) support** for using project reference documents when the document-retrieval component is configured.
 
-> **Disclaimer:** AAM FlightAssist AI is an experimental demonstration prototype. It uses simulated telemetry and illustrative monitoring thresholds. It is not certified aviation software, an aircraft control system, or a replacement for pilot training, aircraft documentation, or approved operating procedures. It does not determine whether an aircraft is safe to fly.
+The deterministic monitoring engine is responsible for rule-based alert generation. The AI component provides an additional interpretation of the available information; it does not replace or override the monitoring rules.
 
----
+## System architecture
 
-## Current Features
-
-- **Interactive Flight Dashboard:** Streamlit-based interface for monitoring simulated aircraft telemetry, system conditions, and assessment results.
-- **Scenario-Based Simulation:** Generates flight telemetry for baseline conditions and selected abnormal operating scenarios.
-- **Deterministic Monitoring Engine:** Evaluates telemetry against configurable demonstration thresholds and generates structured alerts.
-- **AI-Powered Flight Assessment:** Uses Anthropic Claude through the OpenRouter API to interpret telemetry, monitoring results, and potential system abnormalities.
-- **Context-Aware AI Reasoning:** Supplies the LLM with flight phase, scenario descriptions, aviation units, system status, monitoring alerts, and known data limitations.
-- **Retrieval-Augmented Generation (RAG):** Incorporates aviation reference information into the assessment pipeline to provide additional context for AI-generated responses.
-- **Telemetry Visualization:** Displays flight parameters, temperature comparisons, system conditions, and monitoring alerts.
-- **Cloud Deployment:** Deployed through Google Cloud to make the application accessible through a hosted web interface.
-
----
-
-## Project Structure
-
-```text
-AAM-FlightAssist/
-│
-├── ai/
-│   ├── __init__.py
-│   ├── openrouter.py
-│   ├── gemini.py
-│   └── rag.py
-│
-├── data/
-│   └── weather.py
-│
-├── documents/
-│   └── Aviation reference documents
-│
-├── monitoring/
-│   ├── __init__.py
-│   ├── rules_engine.py
-│   └── situation_assessment.py
-│
-├── simulation/
-│   ├── __init__.py
-│   └── telemetry_generator.py
-│
-├── connect-api-llm/
-│   └── Separate API/LLM reference project
-│
-├── .env.example
-├── .gitignore
-├── app.py
-├── requirements.txt
-├── test_openrouter.py
-├── LICENSE
-└── README.md
-```
-
-### Module Responsibilities
+The application is organized into the following main components:
 
 | Component | Responsibility |
 |---|---|
-| `app.py` | Main Streamlit dashboard and application interface |
-| `simulation/telemetry_generator.py` | Generates simulated aircraft telemetry and scenarios |
-| `monitoring/rules_engine.py` | Evaluates telemetry against configured thresholds |
-| `monitoring/situation_assessment.py` | Additional situation assessment functionality |
-| `ai/openrouter.py` | Builds assessment context and communicates with Claude through OpenRouter |
-| `ai/gemini.py` | Experimental module for potential Google Gemini integration |
-| `ai/rag.py` | Retrieves relevant aviation reference information |
-| `data/weather.py` | Weather-related data functionality |
-| `test_openrouter.py` | Independently tests the AI assessment pipeline |
+| `app.py` | Streamlit application, dashboard, simulation controls, alert display, AI assessment interface, and session report history |
+| `simulation/` | Simulated telemetry generation, scenario configuration, and simulation state updates |
+| `monitoring/` | Deterministic evaluation of telemetry and generation of monitoring alerts |
+| `ai/openrouter.py` | OpenRouter API integration used to generate AI flight assessments |
+| `ai/rag.py` | Document retrieval and supporting RAG functionality |
+| `documents/` | Reference PDF documents used by the retrieval component |
+| `vectorstore/` | Generated or precomputed document chunks and embedding data, when included in the repository |
+| `data/` | Supporting application data, if included in the checkout |
 | `requirements.txt` | Python dependencies |
-| `.env.example` | Example environment-variable configuration |
+| `.env.example` | Template for required and optional environment variables |
 
-Some modules remain experimental or are reserved for future development.
+Some optional folders or generated vector-store files may not be present in every checkout. The application can only retrieve from documents and vector data that are available and configured in the local environment.
 
----
+## Requirements
 
-## Simulation Scenarios
+- Git
+- Python 3.12 (the development environment used for this project)
+- An OpenRouter API key for AI-generated flight assessments
+- Internet access when calling the OpenRouter API
+- A Google Gemini API key only if the configured document-embedding/RAG workflow requires Gemini to create or refresh embeddings
 
-The simulation currently supports several operating conditions:
+The telemetry simulator and deterministic monitoring logic are local application components. AI assessment generation requires access to the configured external model provider.
 
-| Scenario | Simulated Condition |
-|---|---|
-| `normal` | Baseline telemetry without intentional abnormalities |
-| `battery_failure` | Elevated battery temperature |
-| `weather` | Increased simulated wind speed |
-| `motor_failure` | Elevated motor temperature and degraded propulsion status |
-| `sensor_failure` | Disconnected sensor status |
-| `combined` | Multiple abnormalities involving battery temperature, wind, and propulsion temperature |
+## Local setup
 
-These scenarios demonstrate how the monitoring and AI assessment components respond to different conditions. They are illustrative scenarios, not validated aircraft failure models.
-
----
-
-## Telemetry Parameters and Units
-
-| Parameter | Field | Unit |
-|---|---|---|
-| Altitude | `altitude_ft` | Feet (ft) |
-| Airspeed | `airspeed_kt` | Knots (kt) |
-| Vertical Speed | `vertical_speed_fpm` | Feet per minute (ft/min) |
-| Wind Speed | `wind_kt` | Knots (kt) |
-| Battery Temperature | `battery_temp_c` | Degrees Celsius (°C) |
-| Battery Charge | `battery_pct` | Percent (%) |
-| Motor Temperature | `motor_temp_c` | Degrees Celsius (°C) |
-| Propulsion Status | `motor_status` | Status value |
-| Sensor Status | `sensor_status` | Status value |
-| Flight Phase | `flight_phase` | Flight phase context |
-
-**Simulation limitations:** Current telemetry is generated for demonstration purposes. Aircraft-specific operating limits, historical trends, wind direction, gust measurements, and other operational parameters may not be represented.
-
----
-
-## Deterministic Monitoring Engine
-
-The monitoring engine evaluates generated telemetry and returns structured alerts.
-
-Current monitoring conditions include:
-
-- Sensor disconnection.
-- Elevated battery temperature.
-- Increased wind speed.
-- Elevated motor temperature.
-- Low battery charge.
-- Degraded propulsion status.
-
-Alerts contain structured information such as:
-
-- Severity.
-- Affected parameter.
-- Observed value.
-- Configured threshold.
-- Comparison condition.
-- Measurement unit.
-- Explanatory message.
-
-The monitoring engine provides a consistent, rule-based foundation for identifying potential abnormalities before they are passed to the AI assessment engine.
-
-All thresholds are configurable demonstration values and must not be interpreted as certified aircraft operating limits.
-
----
-
-## AI Assessment Engine
-
-The AI assessment engine uses the OpenRouter API to communicate with Anthropic Claude.
-
-The `ai/openrouter.py` module:
-
-1. Loads API configuration from environment variables.
-2. Builds a structured assessment context from telemetry and monitoring alerts.
-3. Separates critical alerts from warnings.
-4. Includes scenario information, flight phase, system status, measurement units, and data limitations.
-5. Retrieves relevant aviation reference information through the RAG pipeline.
-6. Sends the assessment context to Claude through the OpenRouter chat completions API.
-7. Returns a structured natural-language assessment to the application.
-
-### AI Assessment Sections
-
-The generated flight assessment is organized into seven sections:
-
-1. **Flight Situation** — Overview of the current simulated flight conditions.
-2. **Flight Parameter Interpretation** — Explanation of relevant telemetry values.
-3. **System Health Assessment** — Interpretation of battery, propulsion, and sensor conditions.
-4. **Priority Alerts** — Identification and prioritization of monitoring alerts.
-5. **Potential Contributing Factors** — Possible explanations for observed abnormalities.
-6. **Recommended Verification Steps** — Suggested checks for further investigation.
-7. **Assessment Limitations** — Uncertainties, missing data, and limitations of the assessment.
-
-The LLM provides interpretation and explanation rather than independently controlling aircraft systems or determining flight safety.
-
----
-
-## Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| Python | Core application logic |
-| Streamlit | Interactive dashboard and user interface |
-| OpenRouter API | LLM API integration |
-| Anthropic Claude | AI-powered flight assessment |
-| Retrieval-Augmented Generation (RAG) | Aviation reference retrieval |
-| Requests | HTTP communication |
-| python-dotenv | Environment variable management |
-| Pandas | Data handling |
-| Plotly | Telemetry visualization |
-| Google Cloud | Application hosting and deployment |
-
----
-
-## Installation and Setup
-
-### 1. Clone the Repository
+### 1. Clone the public repository
 
 ```bash
-git clone https://github.com/Skylar-Jewel/AAM-FlightAssist.git
+git clone https://github.com/<YOUR-USERNAME>/<YOUR-REPOSITORY>.git
 cd AAM-FlightAssist
 ```
 
-### 2. Create a Python Virtual Environment
+Replace the repository URL with the public GitHub URL for the submitted project.
+
+### 2. Create and activate a virtual environment
+
+**Linux / macOS / WSL**
 
 ```bash
-python3 -m venv .venv
-```
-
-Activate the environment:
-
-**Linux / WSL / macOS**
-
-```bash
+python3.12 -m venv .venv
 source .venv/bin/activate
 ```
 
 **Windows PowerShell**
 
 ```powershell
+py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-### 3. Install Dependencies
+### 3. Install dependencies
+
+Upgrade pip and install the pinned project dependencies:
 
 ```bash
-pip install --upgrade pip
+python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Configure Environment Variables
+### 4. Configure environment variables
 
-Create a local `.env` file:
+Create a local `.env` file from the example template:
+
+**Linux / macOS / WSL**
 
 ```bash
 cp .env.example .env
 ```
 
-Add your OpenRouter API configuration:
+**Windows PowerShell**
 
-```env
-OPENROUTER_API_KEY=your_openrouter_api_key
-OPENROUTER_MODEL=your_configured_model
+```powershell
+Copy-Item .env.example .env
 ```
 
-Use your own API key and configured model identifier.
+Open `.env` and enter your own API key values:
 
-**Security reminder:** Never commit `.env` files, expose API credentials in source code, or publish API keys in screenshots or documentation.
+```dotenv
+# Required for AI-generated flight assessments
+OPENROUTER_API_KEY=your_openrouter_api_key
 
-### 5. Run the Application
+# Optional: model identifier; defaults to the model configured by the application
+OPENROUTER_MODEL=anthropic/claude-sonnet-5.5
+
+# Optional: only needed when the configured RAG/embedding workflow uses Gemini
+GOOGLE_API_KEY=your_google_gemini_api_key
+
+# Configurable token limits
+MAX_OUTPUT_TOKENS = 
+```
+
+**API key notes**
+
+- Create an OpenRouter key through your OpenRouter account and place it in `OPENROUTER_API_KEY`.
+- `OPENROUTER_MODEL` is optional; if omitted, the application uses its configured default model.
+- A Gemini key is not needed for ordinary telemetry simulation or deterministic alert evaluation. It is only needed for RAG operations that generate embeddings through Gemini.
+- Keep `.env` local. Never commit API keys, service-account files, or other credentials to GitHub.
+
+### 5. Check the Python files
+
+From the repository root, run:
+
+```bash
+python -m py_compile app.py ai/openrouter.py ai/rag.py
+```
+
+A successful command produces no output. If a module listed above is not present in your checkout, remove that path from the command and check the files that do exist.
+
+### 6. Start the application
 
 ```bash
 streamlit run app.py
 ```
 
-Streamlit will provide a local URL:
+Streamlit will print a local URL, usually:
 
 ```text
 http://localhost:8501
 ```
 
-Open the URL in your browser to interact with the dashboard.
+Open that address in a browser. Keep the terminal and virtual environment active while using the application.
 
----
+## Using the application
 
-## Testing the AI Engine
+1. Open the dashboard and review the current simulated telemetry.
+2. Choose **Manual** telemetry mode to select and apply a specific scenario, or **Automatic** mode to observe the simulation update.
+3. Review the telemetry values and any deterministic monitoring alerts.
+4. Select **Generate AI Assessment** to request an AI interpretation of the telemetry currently displayed.
+5. Review the generated assessment and, when available, previous reports in the assessment-history section.
 
-The AI assessment pipeline can be tested independently of the Streamlit interface:
+AI assessments are generated on demand and require a working OpenRouter configuration. The latest report history is held in the active Streamlit session and is not a persistent database.
+
+## Reference documents and RAG
+
+Reference PDFs belong in `documents/` (including any relevant subfolders). The RAG component uses the configured document and vector-store workflow to retrieve relevant passages for an assessment.
+
+If the repository includes precomputed files in `vectorstore/`, retain the expected directory structure when cloning or deploying. If the vector store is not included, follow the indexing or embedding-generation procedure provided by the current source code before expecting document retrieval to work. The exact indexing command depends on the scripts included in the submitted repository; do not assume that simply adding a PDF automatically builds the vector store.
+
+If RAG is not configured, the dashboard's simulation and deterministic monitoring features can still be explored, but document retrieval will not be available.
+
+## Testing and troubleshooting
+
+### Check Python syntax
+
+```bash
+python -m py_compile app.py ai/openrouter.py ai/rag.py
+```
+
+### Test the OpenRouter integration
+
+If `test_openrouter.py` is included, run:
 
 ```bash
 python test_openrouter.py
 ```
 
-The test generates telemetry for the selected scenario, evaluates it using the monitoring engine, and sends the results to Claude for assessment.
+This test contacts the configured API provider. It therefore requires a valid `OPENROUTER_API_KEY`, internet access, and an available model/provider account. API usage may incur charges depending on the provider and account.
 
-To test a different scenario, modify the scenario selection in the test script.
+## Deployment notes (Google Cloud Run)
 
----
+The application can be deployed as a containerized Streamlit service on Google Cloud Run. The deployed service must receive its API credentials through secure configuration; do not copy a local `.env` file into the image or commit it to the repository.
 
-## Deployment
+At a high level:
 
-AAM FlightAssist is deployed using Google Cloud, allowing the Streamlit application to be accessed through a hosted web interface.
+1. Create or select a Google Cloud project and enable the Cloud Run and Artifact Registry/build services required by your deployment method.
+2. Store `OPENROUTER_API_KEY` in Google Secret Manager.
+3. Grant the Cloud Run service identity permission to access that secret.
+4. Configure the Cloud Run service to expose the Streamlit application on the port supplied by the `PORT` environment variable (the container command/configuration must start Streamlit listening on `0.0.0.0`).
+5. Map the secret to the `OPENROUTER_API_KEY` environment variable and set non-secret configuration such as `OPENROUTER_MODEL` as a normal environment variable.
+6. If the deployed RAG workflow needs Gemini, store its API key in Secret Manager as well and map it to the exact variable name expected by the application.
+7. Deploy the application and review Cloud Run logs if startup or API requests fail.
 
-The deployment workflow uses Google Cloud Build and Cloud Run to build and host the application.
+Example secret mapping (adapt the secret name and version to your Google Cloud project):
 
-Future deployment improvements may include:
+```bash
+gcloud run deploy aam-flightassist \
+  --source . \
+  --region YOUR_REGION \
+  --set-secrets OPENROUTER_API_KEY=OPENROUTER_API_KEY:latest \
+  --set-env-vars OPENROUTER_MODEL=anthropic/claude-sonnet-5.5
+```
 
-- Automated deployment from GitHub.
-- Improved application logging and monitoring.
-- Secure cloud secret management.
-- Resource optimization and cost management.
-- More robust application availability and error handling.
+This is an illustrative deployment command. It assumes the repository's Cloud Run build configuration starts Streamlit correctly and that the deploying identity and runtime service identity have the required permissions. Add a separate `--set-secrets` mapping for the Gemini key only if the deployed RAG workflow requires it. Never put secret values directly in deployment commands, source files, or public logs.
 
----
+## Security and safety considerations
 
-## Current Development Status
-
-The project has progressed from an initial telemetry simulation into an integrated AI-assisted monitoring prototype.
-
-| Component | Status |
-|---|---|
-| Modular Python architecture | Implemented |
-| Interactive Streamlit dashboard | Implemented |
-| Scenario-based telemetry simulation | Implemented |
-| Deterministic monitoring engine | Implemented |
-| Structured monitoring alerts | Implemented |
-| OpenRouter API integration | Implemented |
-| Claude flight assessments | Implemented |
-| What-if telemetry analysis | Implemented |
-| Aviation reference RAG pipeline | Integrated / under development |
-| Google Cloud deployment | Deployed |
-| Interactive AI chatbot | Planned |
-| Geospatial flight visualization | Planned |
-| Live weather integration | Planned |
-| Historical flight monitoring | Planned |
-
-*Feature status reflects the current development snapshot and should be updated as functionality evolves.*
-
----
-
-## Future Development Roadmap
-
-AAM FlightAssist is intended to evolve into a more comprehensive AI-assisted flight monitoring and operational awareness platform.
-
-### 1. Geospatial Flight Awareness
-
-Introduce a map-based interface to provide geographic context to simulated flight operations.
-
-Potential capabilities:
-
-- Live or simulated aircraft position tracking.
-- Interactive flight paths and route visualization.
-- Geographic weather overlays.
-- Identification of nearby airports, vertiports, and designated landing areas.
-- Geographic context for emergency scenarios.
-- Route-based environmental and operational awareness.
-
-### 2. Interactive AI Flight Assistant
-
-Develop a conversational AI interface that allows operators to ask questions about aircraft conditions and system abnormalities.
-
-Potential capabilities:
-
-- Natural-language questions about current telemetry.
-- Explanations of active monitoring alerts.
-- Follow-up questions about potential contributing factors.
-- Retrieval of relevant aviation documentation.
-- Context-aware responses based on the selected flight session.
-- Conversational exploration of hypothetical scenarios.
-
-The chatbot would act as an additional interface to the monitoring and assessment systems rather than replacing deterministic safety checks.
-
-### 3. Advanced What-If and Scenario Analysis
-
-Expand hypothetical scenario testing into a more comprehensive simulation and analysis environment.
-
-Potential capabilities:
-
-- Multiple simultaneous parameter modifications.
-- Comparison of several hypothetical scenarios.
-- Battery degradation and propulsion performance simulations.
-- Weather-related scenario modeling.
-- Emergency and abnormal-flight scenario exploration.
-- Visual comparison of baseline and modified telemetry.
-
-### 4. Live Weather and Environmental Data
-
-Integrate external data sources to provide more realistic environmental context.
-
-Potential capabilities:
-
-- Live weather observations and forecasts.
-- Wind speed, direction, and gust information.
-- Severe weather awareness.
-- Geographic weather visualization.
-- Weather-based route context.
-
-### 5. Expanded Aviation Knowledge and RAG
-
-Improve the reference retrieval system to support more comprehensive aviation-context reasoning.
-
-Potential capabilities:
-
-- Expanded aviation reference documentation.
-- Document-specific retrieval and citations.
-- Aircraft-system reference libraries.
-- Contextual retrieval based on detected abnormalities.
-- Improved source attribution and assessment traceability.
-
-### 6. Advanced AI and Multi-Model Integration
-
-Explore additional AI capabilities and model architectures.
-
-Potential capabilities:
-
-- Google Gemini integration.
-- Comparison of different LLM assessment outputs.
-- Improved structured AI responses.
-- Specialized models for individual assessment tasks.
-- More transparent AI reasoning and evidence attribution.
-
-### 7. Operational Awareness and Decision Support
-
-Expand the platform toward a unified operational awareness interface.
-
-Potential capabilities:
-
-- Configurable monitoring profiles.
-- More advanced alert prioritization.
-- Emergency scenario dashboards.
-- Operator notification systems.
-- Improved system health visualization.
-- Integration with additional simulated aircraft systems.
-
----
-
-## Project Vision
-
-The long-term vision for AAM FlightAssist AI is to explore how AI, simulation, aviation data, and geospatial awareness can work together to improve the interpretation of complex flight-system conditions.
-
-By combining deterministic monitoring, contextual AI assessments, interactive scenario analysis, and potentially geospatial intelligence, the project aims to demonstrate a more accessible approach to understanding abnormal flight conditions in emerging Advanced Air Mobility operations.
-
-**From telemetry monitoring to intelligent operational awareness.**
-
----
-
+- Never commit `.env`, API keys, access tokens, private keys, or cloud service-account credentials!!!
+- Use Google Secret Manager or an equivalent secret manager for deployed credentials.
+- Restrict cloud IAM permissions to the minimum required by the application.
+- Treat generated AI output as advisory text that may be incomplete or incorrect.
+- The simulated thresholds are software demonstration values and are not approved aircraft specifications.

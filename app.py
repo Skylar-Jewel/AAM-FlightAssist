@@ -214,19 +214,16 @@ st.markdown("""
    ========================================== */
 
 :root {
-    --bg-main: #0B0F14;
-    --bg-card: #151C26;
-    --bg-card-hover: #1B2532;
-    --bg-sidebar: #101720;
-    --border: #273344;
-
-    --accent: #38BDF8;
-    --accent-hover: #0EA5E9;
-
+    --bg-main: #0B1220;
+    --bg-card: #162235;
+    --bg-card-hover: #1D3048;
+    --bg-sidebar: #101B2B;
+    --border: #2A3B52;
+    --accent: #00A6FF;
+    --accent-hover: #0088D1;
     --text-primary: #E6EDF7;
-    --text-secondary: #94A3B8;
-    --text-muted: #64748B;
-
+    --text-secondary: #A9B8CA;
+    --text-muted: #74869D;
     --success: #22C55E;
     --warning: #F59E0B;
     --critical: #EF4444;
@@ -774,6 +771,36 @@ hr {
     margin-top: 12px;
 }
 
+.report-banner {
+    background: linear-gradient(120deg, #132A40, #162235 70%);
+    border: 1px solid #2A4965;
+    border-left: 4px solid #00A6FF;
+    border-radius: 14px;
+    padding: 22px 24px;
+    margin: 12px 0 16px 0;
+}
+
+.report-kicker {
+    color: #00A6FF;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+}
+
+.report-title {
+    color: #E6EDF7;
+    font-size: 25px;
+    font-weight: 800;
+    margin-top: 7px;
+}
+
+.report-subtitle {
+    color: #94A3B8;
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    margin-top: 6px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -825,7 +852,49 @@ def render_alert_cards(alerts_to_show, css_class, label_class, label_text):
                 {escape(str(alert.get('message', '')))}
             </div>
         </div>
+
         """, unsafe_allow_html=True)
+
+def render_assessment_report(assessment, telemetry, alerts):
+    scenario = str(
+        telemetry.get("scenario", "unknown")
+    ).replace("_", " ").title()
+
+    phase = str(
+        telemetry.get("flight_phase", "unknown")
+    ).replace("_", " ").title()
+
+    critical_count = sum(
+        alert_severity(a) == "critical" for a in alerts
+    )
+
+    warning_count = sum(
+        alert_severity(a) == "warning" for a in alerts
+    )
+
+    st.markdown("""
+    <div class="report-banner">
+        <div class="report-kicker">
+            AAM FLIGHTASSIST / ENGINEERING REPORT
+        </div>
+        <div class="report-title">
+            Flight Assessment
+        </div>
+        <div class="report-subtitle">
+            SIMULATED DATA • DECISION SUPPORT ONLY
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    col1.metric("Scenario", scenario)
+    col2.metric("Flight Phase", phase)
+    col3.metric("Critical Alerts", critical_count)
+    col4.metric("Warnings", warning_count)
+
+    with st.container(border=True):
+        st.markdown(assessment)
 
 
 def request_assessment():
@@ -1270,6 +1339,8 @@ def live_dashboard():
                     "alerts": len(alerts),
                     "assessment": result,
                     "trigger": "Manual user request",
+                    "telemetry": dict(data),
+                    "alert_details": [dict(a) for a in alerts],
                 })
 
                 # Retain only the latest five reports.
@@ -1290,50 +1361,55 @@ def live_dashboard():
             finally:
 
                 st.session_state.assessment_in_progress = False
-    # Display latest assessment
-    if st.session_state.assessment:
 
+
+    #Assessment history------------------------------------------
+    if (
+        st.session_state.assessment
+        and st.session_state.assessment_history
+    ):
         st.divider()
-
-        st.markdown("""
-        <div class="ai-result-heading">
-            ✦ Latest AI-Generated Assessment
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown("### Latest AI-Generated Assessment")
 
         st.caption(
             st.session_state.assessment_trigger_reason
             or "Assessment generated from current telemetry."
         )
 
-        with st.container(border=True):
-            st.markdown(
-                st.session_state.assessment
-            )
+        latest_report = st.session_state.assessment_history[-1]
 
+        render_assessment_report(
+            st.session_state.assessment,
+            latest_report.get("telemetry", {}),
+            latest_report.get("alert_details", []),
+        )
 
-    #Assessment history------------------------------------------
-    if st.session_state.assessment_history:
-
-        with st.expander("📋 Previous AI Assessments"):
-
+        #Previous assessment history
+        with st.expander("Previous AI Assessments"):
             for index, report in enumerate(
                 reversed(st.session_state.assessment_history)
             ):
-
-                st.markdown(
-                    f"**Report {len(st.session_state.assessment_history) - index}**"
+                report_number = (
+                    len(st.session_state.assessment_history) - index
                 )
+
+                st.markdown(f"**Report {report_number}**")
 
                 st.caption(
                     f"Tick: {report['tick']} | "
-                    f"Scenario: {report['scenario'].replace('_', ' ').title()} | "
+                    f"Scenario: "
+                    f"{report['scenario'].replace('_', ' ').title()} | "
                     f"Active alerts: {report['alerts']}"
                 )
+
                 if report.get("trigger"):
                     st.caption(f"Trigger: {report['trigger']}")
 
-                st.markdown(report["assessment"])
+                render_assessment_report(
+                    report["assessment"],
+                    report.get("telemetry", {}),
+                    report.get("alert_details", []),
+                )
 
                 st.divider()
 

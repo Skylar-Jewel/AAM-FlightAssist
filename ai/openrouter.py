@@ -31,6 +31,9 @@ load_dotenv(
     override=False
 )
 
+#Configurable
+MAX_OUTPUT_TOKENS = int(os.getenv("MAX_OUTPUT_TOKENS", "8192"))
+
 #Retrieve OpenRouter config
 OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 
@@ -49,8 +52,7 @@ MODEL = os.getenv(
     "anthropic/claude-sonnet-5.5"
 )
 
-REQUEST_TIMEOUT = 90
-MAX_TOKENS = 3500
+REQUEST_TIMEOUT = 1000
 DEFAULT_RETRIEVAL_RESULTS = 3   #new
 
 #System Prompt - AI Instructions ----------------------
@@ -497,7 +499,7 @@ def generate_flight_assessment(
             }
         ],
         "temperature": 0.2,
-        "max_tokens": MAX_TOKENS
+        "max_tokens": MAX_OUTPUT_TOKENS
     }
 
     headers = {
@@ -530,6 +532,19 @@ def generate_flight_assessment(
         choice = choices[0]
         message = choice.get("message", {})
         assessment = message.get("content")
+
+#debugging token issue
+        usage = result.get("usage", {})
+
+        print("\n========== TOKEN USAGE DEBUG ==========")
+        print("Finish reason:", choice.get("finish_reason"))
+        print("Prompt tokens:", usage.get("prompt_tokens"))
+        print("Completion tokens:", usage.get("completion_tokens"))
+        print("Total tokens:", usage.get("total_tokens"))
+        print("Output limit:", MAX_OUTPUT_TOKENS)
+        print("Report characters:", len(assessment or ""))
+        print("Report ending:", (assessment or "")[-500:])
+        print("=======================================\n")
 
         if not assessment or not isinstance(assessment, str):
             raise RuntimeError(

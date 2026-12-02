@@ -7,6 +7,10 @@ import numpy as np
 from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
+import hashlib
+
+from functools import lru_cache
+
 
 #Project configuration
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -60,9 +64,13 @@ def load_documents(directory=DOCUMENTS_DIR):
             f"No PDF documents found in: {directory}"
         )
 
+    failed_files = []
+
     for pdf_file in pdf_files:
 
         print(f"Loading: {pdf_file.name}")
+
+        empty_pages = 0
 
         try:
             reader = PdfReader(str(pdf_file))
@@ -75,28 +83,35 @@ def load_documents(directory=DOCUMENTS_DIR):
                 text = page.extract_text()
 
                 if not text or not text.strip():
+                    empty_pages += 1
                     continue
 
                 documents.append({
-                    "source": str(
-                        pdf_file.relative_to(directory)
-                    ),
+                    "source": pdf_file.relative_to(directory).as_posix(),
                     "page": page_number,
                     "text": text.strip()
                 })
 
-        except Exception as error:
+            if empty_pages:
+                print(
+                    f"  Warning: {empty_pages} page(s) in "
+                    f"{pdf_file.name} had no extractable text "
+                    f"(scanned? may need OCR)."
+                )
 
-            print(
-                f"Could not read {pdf_file.name}: {error}"
-            )
+        except Exception as error:
+            failed_files.append((pdf_file.name, str(error)))
+
+    if failed_files:
+        raise RuntimeError(
+            f"Could not read {len(failed_files)} PDF(s): {failed_files}"
+        )
 
     print(
         f"Successfully extracted {len(documents)} pages."
     )
 
-    return documents
-
+    return documents    
 
 #Text chunking------------------------------------------------------------------------------------------------
 def chunk_documents(
@@ -240,29 +255,23 @@ def generate_embeddings(
 
 
 
-#Detect document change
 def get_document_manifest():
     """
-    Generate a manifest of PDF files.
-
-    The manifest allows the application to detect when
-    documents have changed and the index needs rebuilding.
+    Identify documents using their content hashes.
+    Avoid rebuilding the index when only file timestamps change.
     """
-
     manifest = []
 
-    for pdf_file in sorted(
-        DOCUMENTS_DIR.rglob("*.pdf")
-    ):
+    for pdf_file in sorted(DOCUMENTS_DIR.rglob("*.pdf")):
+        digest = hashlib.sha256()
 
-        stat = pdf_file.stat()
+        with open(pdf_file, "rb") as file:
+            for block in iter(lambda: file.read(1024 * 1024), b""):
+                digest.update(block)
 
         manifest.append({
-            "source": str(
-                pdf_file.relative_to(DOCUMENTS_DIR)
-            ),
-            "size": stat.st_size,
-            "modified": stat.st_mtime_ns
+            "source": pdf_file.relative_to(DOCUMENTS_DIR).as_posix(),
+            "sha256": digest.hexdigest()
         })
 
     return manifest
@@ -321,8 +330,10 @@ def build_vector_index(force_rebuild=False):
 
                 if (
                     embeddings.ndim == 2
+                    and embeddings.shape[1] == 384
                     and len(chunks) == len(embeddings)
                     and len(chunks) > 0
+                    and np.isfinite(embeddings).all()
                 ):
 
                     print("Existing vector index loaded.")
@@ -363,6 +374,16 @@ def build_vector_index(force_rebuild=False):
         task_type="RETRIEVAL_DOCUMENT"
     )
 
+    if (
+    embeddings.ndim != 2
+    or embeddings.shape[1] != 384
+    or len(embeddings) != len(chunks)
+    or not np.isfinite(embeddings).all()
+    ):
+        raise RuntimeError(
+            "Generated document embeddings failed validation."
+    )
+
     #Step 4- Save chunks and embeddings.
     with open(
         CHUNKS_PATH,
@@ -389,14 +410,85 @@ def build_vector_index(force_rebuild=False):
 
     return chunks, embeddings
 
-    
-_INDEX_CACHE = None
+def load_saved_index():
+    """
+    Load a previously generated vector index.
+    Never regenerate embeddings during an assessment request.
+    """
 
+    if not CHUNKS_PATH.exists() or not EMBEDDINGS_PATH.exists():
+        raise FileNotFoundError(
+            "RAG vector index is missing. "
+            "Run the index-building script before deployment."
+        )
+
+    with open(CHUNKS_PATH, "r", encoding="utf-8") as file:
+        saved_data = json.load(file)
+
+    saved_manifest = saved_data.get("manifest", {})
+
+    # Settings that affect embedding compatibility must always match.
+    expected_config = {
+        "model": EMBEDDING_MODEL,
+        "chunk_size": CHUNK_SIZE,
+        "overlap": CHUNK_OVERLAP,
+    }
+    saved_config = {key: saved_manifest.get(key) for key in expected_config}
+
+    if saved_config != expected_config:
+        raise RuntimeError(
+            "RAG index was built with different settings. "
+            "Rebuild the index before deployment."
+        )
+
+    # Verify that the source PDFs match the saved index.
+    if not DOCUMENTS_DIR.exists():
+        raise FileNotFoundError(
+            f"Document directory not found: {DOCUMENTS_DIR}"
+        )
+
+    current_manifest = get_document_manifest()
+
+    if not current_manifest:
+        raise FileNotFoundError(
+            "No PDF documents found. Cannot validate the RAG index."
+        )
+
+    if saved_manifest.get("files") != current_manifest:
+        raise RuntimeError(
+            "RAG index does not match the current PDF documents. "
+            "Rebuild the index before deployment."
+        )
+
+    chunks = saved_data["chunks"]
+
+    with np.load(EMBEDDINGS_PATH, allow_pickle=False) as saved:
+        embeddings = saved["embeddings"].copy()
+
+    if (
+        embeddings.ndim != 2
+        or embeddings.shape[1] != 384
+        or len(chunks) != len(embeddings)
+        or len(chunks) == 0
+        or not np.isfinite(embeddings).all()
+    ):
+        raise RuntimeError("RAG vector index is invalid.")
+
+    print(
+        f"[RAG] Saved index loaded: {len(chunks)} chunks, "
+        f"{embeddings.shape[1]} dimensions."
+    )
+
+    return chunks, embeddings
+
+
+@lru_cache(maxsize=1)
 def get_index():
-    global _INDEX_CACHE
-    if _INDEX_CACHE is None:
-        _INDEX_CACHE = build_vector_index()
-    return _INDEX_CACHE
+    """
+    Load and cache the precomputed index once per process.
+    """
+    return load_saved_index()
+
 
 #Retrieve relevant docs
 def retrieve_relevant_context(
@@ -471,3 +563,10 @@ CONTENT:
     print(f"[RAG] Successfully retrieved {len(retrieved_chunks)} chunks.")
 
     return result
+
+if __name__ == "__main__":
+    print("[RAG] Building document vector index...")
+
+    build_vector_index(force_rebuild=True)
+
+    print("[RAG] Document vector index ready.")

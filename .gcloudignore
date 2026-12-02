@@ -1,0 +1,22 @@
+# Python environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Git
+.git/
+
+# Python cache and temporary files
+.pytest_cache/
+.mypy_cache/
+*.log
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+
+# Local development files
+.ipynb_checkpoints/
+.DS_Store

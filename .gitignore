@@ -31,3 +31,9 @@ Thumbs.db
 
 # Generated RAG index
 vectorstore/
+
+# Credentials and secrets
+*.key
+*.pem
+credentials.json
+service-account*.json

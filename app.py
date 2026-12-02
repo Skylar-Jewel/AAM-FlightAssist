@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 import time
+from textwrap import dedent
 
 from html import escape
 
@@ -474,6 +475,30 @@ hr {
     transform: translateY(-2px);
 }
 
+/* Telemetry cards with active alerts */
+
+.telemetry-card.warning {
+    background: linear-gradient(145deg, #2A2418, #1F1B15);
+    border: 1px solid #F59E0B;
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.12);
+}
+
+.telemetry-card.warning .telemetry-label,
+.telemetry-card.warning .telemetry-value {
+    color: #FBBF24;
+}
+
+.telemetry-card.critical {
+    background: linear-gradient(145deg, #2B1B1E, #211619);
+    border: 1px solid #EF4444;
+    box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.15);
+}
+
+.telemetry-card.critical .telemetry-label,
+.telemetry-card.critical .telemetry-value {
+    color: #F87171;
+}
+
 .telemetry-icon {
     font-size: 20px;
     margin-bottom: 12px;
@@ -758,11 +783,24 @@ def alert_severity(alert):
     """Return the alert's severity lowercased, tolerating missing keys."""
     return str(alert.get("severity", "")).strip().lower()
 
+def telemetry_alert_severity(alerts, parameter):
+    matching_alerts = [
+        alert for alert in alerts
+        if alert.get("parameter") == parameter
+    ]
 
-def telemetry_card(column, icon, label, value, unit):
+    if any(alert_severity(alert) == "critical" for alert in matching_alerts):
+        return "critical"
+
+    if any(alert_severity(alert) == "warning" for alert in matching_alerts):
+        return "warning"
+
+    return "normal"
+
+def telemetry_card(column, icon, label, value, unit, severity="normal"):
     with column:
         st.markdown(f"""
-        <div class="telemetry-card">
+        <div class="telemetry-card {severity}">
             <div class="telemetry-icon">{icon}</div>
             <div class="telemetry-label">{label}</div>
             <div class="telemetry-value">
@@ -819,6 +857,7 @@ def live_dashboard():
         "battery_pct": data["battery_pct"],
         "altitude_ft": data["altitude_ft"],
         "airspeed_kt": data["airspeed_kt"],
+        "vertical_speed_fpm": data["vertical_speed_fpm"],
         "scenario": data["scenario"],
     }
 
@@ -855,232 +894,289 @@ def live_dashboard():
         if alert_severity(a) not in ("critical", "warning")
     ]
 
-    # Flight Situation Overview--------------------------
-    st.subheader("Flight Situation Overview")
+    # Main three-column dashboard layout
+    left_col, center_col, right_col = st.columns(
+        [1, 1.8, 1.2],
+        gap="medium",
+    )
 
-    if critical_alerts:
-        system_status = "CRITICAL"
-        status_color = "#EF4444"
-        status_icon = "🔴"
-    elif warning_alerts:
-        system_status = "WARNING"
-        status_color = "#F59E0B"
-        status_icon = "🟡"
-    else:
-        system_status = "NORMAL"
-        status_color = "#22C55E"
-        status_icon = "🟢"
+    # Flight Situation Overview - left column
+    with left_col:
+        st.subheader("Flight Situation Overview")
 
-    
-    col1, col2, col3 = st.columns(3)
+        if critical_alerts:
+            system_status = "CRITICAL"
+            status_color = "#EF4444"
+            status_icon = "🔴"
+        elif warning_alerts:
+            system_status = "WARNING"
+            status_color = "#F59E0B"
+            status_icon = "🟡"
+        else:
+            system_status = "NORMAL"
+            status_color = "#22C55E"
+            status_icon = "🟢"
 
-    with col1:
-        st.markdown(f"""
-        <div class="status-card">
-            <div class="status-label">SYSTEM STATUS</div>
-            <div class="status-value" style="color: {status_color};">
+        
+        # Compact flight status panel
+        
+        st.html(f"""
+        <div style="
+            background: linear-gradient(145deg, #172536, #151C26);
+            border: 1px solid #273344;
+            border-left: 4px solid {status_color};
+            border-radius: 12px;
+            padding: 18px;
+        ">
+            <div style="
+                color: #94A3B8;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 1px;
+            ">
+                SYSTEM STATUS
+            </div>
+
+            <div style="
+                color: {status_color};
+                font-size: 24px;
+                font-weight: 750;
+                margin: 8px 0 16px 0;
+            ">
                 {status_icon} {system_status}
             </div>
-            <div class="status-footer">
-                Overall aircraft condition
+
+            <div style="
+                display: flex;
+                justify-content: space-between;
+                border-top: 1px solid #273344;
+                padding-top: 12px;
+                margin-top: 8px;
+            ">
+                <span style="color: #94A3B8; font-size: 13px;">
+                    Critical Alerts
+                </span>
+                <strong style="color: #EF4444; font-size: 16px;">
+                    {len(critical_alerts)}
+                </strong>
+            </div>
+
+            <div style="
+                display: flex;
+                justify-content: space-between;
+                border-top: 1px solid #273344;
+                padding-top: 12px;
+                margin-top: 12px;
+            ">
+                <span style="color: #94A3B8; font-size: 13px;">
+                    Warning Alerts
+                </span>
+                <strong style="color: #F59E0B; font-size: 16px;">
+                    {len(warning_alerts)}
+                </strong>
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """)
 
-    with col2:
-        st.markdown(f"""
-        <div class="status-card">
-            <div class="status-label">CRITICAL ALERTS</div>
-            <div class="status-value" style="color: #EF4444;">
-                {len(critical_alerts)}
-            </div>
-            <div class="status-footer">
-                High-priority abnormalities
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
 
-    with col3:
-        st.markdown(f"""
-        <div class="status-card">
-            <div class="status-label">WARNING ALERTS</div>
-            <div class="status-value" style="color: #F59E0B;">
-                {len(warning_alerts)}
-            </div>
-            <div class="status-footer">
-                Conditions requiring attention
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+    # Aircraft Telemetry - center column
+    with center_col:
+        st.subheader("Aircraft Telemetry")
 
-    st.write("")
+        # Aircraft telemetry - two-column arrangement
+        telemetry_col1, telemetry_col2 = st.columns(2)
 
-    #Aircraft telemetry
-    st.subheader("Aircraft Telemetry")
-
-    #First row: flight measurements
-    col1, col2, col3, col4 = st.columns(4)
-
-    telemetry_card(col1, "📏", "ALTITUDE", f"{data['altitude_ft']:,}", "ft")
-    telemetry_card(col2, "✈️", "AIRSPEED", data["airspeed_kt"], "kt")
-    telemetry_card(col3, "↕️", "VERTICAL SPEED", data["vertical_speed_fpm"], "ft/min")
-    telemetry_card(col4, "💨", "WIND SPEED", data["wind_kt"], "kt")
-
-    st.write("")
-
-    #Second row: aircraft health
-    col5, col6, col7 = st.columns(3)
-
-    telemetry_card(col5, "🔋", "BATTERY TEMPERATURE", data["battery_temp_c"], "°C")
-    telemetry_card(col6, "⚡", "BATTERY CHARGE", data["battery_pct"], "%")
-    telemetry_card(col7, "🌡️", "MOTOR TEMPERATURE", data["motor_temp_c"], "°C")
-
-    #Flight information
-    st.write("")
-
-    with st.container(border=True):
-        info1, info2 = st.columns(2)
-
-        with info1:
-            st.caption("FLIGHT PHASE")
-            st.write(f"**{data['flight_phase'].title()}**")
-
-        with info2:
-            st.caption("PROPULSION STATUS")
-            st.write(f"**{data['motor_status'].title()}**")
-
-    #Temperature monitoring
-    st.subheader("Temperature Monitoring")
-
-    temperature_data = pd.DataFrame({
-        "Component": ["Battery", "Motor"],
-        "Temperature (°C)": [data["battery_temp_c"], data["motor_temp_c"]],
-    })
-
-    fig = px.bar(
-        temperature_data,
-        x="Component",
-        y="Temperature (°C)",
-        color="Component",
-        color_discrete_map={"Battery": "#00A6FF", "Motor": "#F59E0B"},
-        text="Temperature (°C)",
-        title="Aircraft Component Temperatures",
-    )
-
-    fig.update_layout(
-        template="plotly_dark",
-        paper_bgcolor="#151C26",
-        plot_bgcolor="#151C26",
-        font=dict(
-            color="#E6EDF7",
-            family="Arial",
-            size=12,
-        ),
-        title=dict(
-            text="Aircraft Component Temperatures",
-            font=dict(size=17, color="#E6EDF7"),
-            x=0.02,
-            xanchor="left",
-        ),
-        xaxis_title=None,
-        yaxis_title="Temperature (°C)",
-        showlegend=False,
-        margin=dict(l=35, r=25, t=65, b=35),
-        height=370,
-        bargap=0.55,
-        hoverlabel=dict(
-            bgcolor="#1B2532",
-            bordercolor="#38BDF8",
-            font=dict(color="#E6EDF7", size=13),
-        ),
-    )
-
-    fig.update_traces(
-        textposition="inside",
-        insidetextanchor="middle",
-        texttemplate="%{y:.1f} °C",
-        textfont=dict(
-            color="#FFFFFF",
-            size=19,
-            family="Arial",
-        ),
-        marker_line_width=0,
-        hovertemplate="<b>%{x}</b><br>Temperature: %{y:.1f} °C<extra></extra>",
-    )
-
-    fig.update_xaxes(
-        showgrid=False,
-        zeroline=False,
-        tickfont=dict(color="#94A3B8", size=13),
-        linecolor="#273344",
-    )
-
-    fig.update_yaxes(
-        gridcolor="#273344",
-        zeroline=False,
-        tickfont=dict(color="#94A3B8", size=11),
-        title_font=dict(color="#94A3B8", size=12),
-        rangemode="tozero",
-    )
-
-    with st.container(border=True):
-        st.plotly_chart(
-            fig,
-            use_container_width=True,
-            key="temperature_chart",
+        telemetry_card(
+            telemetry_col1, "📏", "ALTITUDE",
+            f"{data['altitude_ft']:,}", "ft"
+        )
+        telemetry_card(
+            telemetry_col2, "✈️", "AIRSPEED",
+            data["airspeed_kt"], "kt"
         )
 
+        telemetry_col1, telemetry_col2 = st.columns(2)
+
+        telemetry_card(
+            telemetry_col1, "↕️", "VERTICAL SPEED",
+            data["vertical_speed_fpm"], "ft/min"
+        )
+        telemetry_card(
+            telemetry_col2, "💨", "WIND SPEED",
+            data["wind_kt"], "kt", severity=telemetry_alert_severity(alerts, "wind_kt"),
+        )
+
+        telemetry_col1, telemetry_col2 = st.columns(2)
+
+        telemetry_card(
+            telemetry_col1, "🔋", "BATTERY TEMPERATURE",
+            data["battery_temp_c"], "°C", severity=telemetry_alert_severity(alerts, "battery_temp_c"),
+        )
+        telemetry_card(
+            telemetry_col2, "⚡", "BATTERY CHARGE",
+            data["battery_pct"], "%", severity=telemetry_alert_severity(alerts, "battery_pct"),
+        )
+
+        telemetry_card(
+            telemetry_col1, "🌡️", "MOTOR TEMPERATURE",
+            data["motor_temp_c"], "°C", severity=telemetry_alert_severity(alerts, "motor_temp_c"),
+        )
+
+    
+
+    # Flight information
+    with left_col:
+        st.subheader("Flight Details")
+
+        with st.container(border=True):
+            info1, info2 = st.columns(2)
+
+            with info1:
+                st.caption("FLIGHT PHASE")
+                st.write(f"**{data['flight_phase'].title()}**")
+
+            with info2:
+                st.caption("PROPULSION STATUS")
+                st.write(f"**{data['motor_status'].title()}**")
 
 
-    # Monitoring Alerts
-    # Monitoring Alerts
-    st.subheader("Monitoring Alerts")
+    # Monitoring Alerts - right column
+    with right_col:
+        st.subheader("Monitoring Alerts")
 
-    if critical_alerts:
-        st.markdown("#### 🔴 Critical Alerts")
+        if critical_alerts:
+            st.markdown("#### 🔴 Critical Alerts")
 
-    render_alert_cards(
-        critical_alerts,
-        "critical-card",
-        "critical-label",
-        "CRITICAL",
-    )
+        render_alert_cards(
+            critical_alerts,
+            "critical-card",
+            "critical-label",
+            "CRITICAL",
+        )
 
-    if warning_alerts:
-        st.markdown("#### 🟡 Warning Alerts")
+        if warning_alerts:
+            st.markdown("#### 🟡 Warning Alerts")
 
-    render_alert_cards(
-        warning_alerts,
-        "warning-card",
-        "warning-label",
-        "WARNING",
-    )
+        render_alert_cards(
+            warning_alerts,
+            "warning-card",
+            "warning-label",
+            "WARNING",
+        )
 
-    if other_alerts:
-        st.markdown("#### 🔵 Other Alerts")
+        if other_alerts:
+            st.markdown("#### 🔵 Other Alerts")
 
-    render_alert_cards(
-        other_alerts,
-        "other-card",
-        "other-label",
-        "INFO",
-    )
+        render_alert_cards(
+            other_alerts,
+            "other-card",
+            "other-label",
+            "INFO",
+        )
 
-    if not alerts:
-        st.markdown("""
-        <div class="no-alerts">
-            <strong>✓ NO ABNORMALITIES DETECTED</strong>
-            <span>
-                No alerts were generated by the current demonstration monitoring rules.
-            </span>
-        </div>
-        """, unsafe_allow_html=True)
+        if not alerts:
+            st.markdown("""
+            <div class="no-alerts">
+                <strong>✓ NO ABNORMALITIES DETECTED</strong>
+                <span>
+                    No alerts were generated by the current demonstration monitoring rules.
+                </span>
+            </div>
+            """, unsafe_allow_html=True)
 
-    # AI Flight Assessment- manual trigger
+
+    # Temperature monitoring - right column
+        with right_col:
+            st.subheader("Temperature Monitoring")
+    
+            temperature_data = pd.DataFrame({
+                "Component": ["Battery", "Motor"],
+                "Temperature (°C)": [data["battery_temp_c"], data["motor_temp_c"]],
+            })
+    
+            fig = px.bar(
+                temperature_data,
+                x="Component",
+                y="Temperature (°C)",
+                color="Component",
+                color_discrete_map={"Battery": "#00A6FF", "Motor": "#F59E0B"},
+                text="Temperature (°C)",
+                title="Aircraft Component Temperatures",
+            )
+    
+            fig.update_layout(
+                template="plotly_dark",
+                paper_bgcolor="#151C26",
+                plot_bgcolor="#151C26",
+                font=dict(
+                    color="#E6EDF7",
+                    family="Arial",
+                    size=12,
+                ),
+                title=dict(
+                    text="Aircraft Component Temperatures",
+                    font=dict(size=17, color="#E6EDF7"),
+                    x=0.02,
+                    xanchor="left",
+                ),
+                xaxis_title=None,
+                yaxis_title="Temperature (°C)",
+                showlegend=False,
+                margin=dict(l=35, r=25, t=65, b=35),
+                height=370,
+                bargap=0.25,
+                hoverlabel=dict(
+                    bgcolor="#1B2532",
+                    bordercolor="#38BDF8",
+                    font=dict(color="#E6EDF7", size=13),
+                ),
+            )
+    
+            fig.update_traces(
+                width=0.75,
+                textposition="inside",
+                insidetextanchor="middle",
+                texttemplate="%{y:.1f} °C",
+                textfont=dict(
+                    color="#FFFFFF",
+                    size=19,
+                    family="Arial",
+                ),
+                marker_line_width=0,
+                hovertemplate="<b>%{x}</b><br>Temperature: %{y:.1f} °C<extra></extra>",
+            )
+    
+            fig.update_xaxes(
+                showgrid=False,
+                zeroline=False,
+                tickfont=dict(color="#94A3B8", size=13),
+                linecolor="#273344",
+            )
+    
+            fig.update_yaxes(
+                gridcolor="#273344",
+                zeroline=False,
+                tickfont=dict(color="#94A3B8", size=11),
+                title_font=dict(color="#94A3B8", size=12),
+                rangemode="tozero",
+            )
+    
+            with st.container(border=True):
+                st.plotly_chart(
+                    fig,
+                    use_container_width=True,
+                    key="temperature_chart",
+                )
+
+
+    
+    
+    
 
     st.divider()
 
     st.subheader("AI Flight Assessment")
+
     st.caption(
         "AI-powered interpretation of aircraft telemetry and monitoring alerts"
     )
@@ -1246,5 +1342,183 @@ def live_dashboard():
         "| Simulated Demonstration"
     )
 
+@st.fragment(
+    run_every="1s" if st.session_state.simulation_running else None
+)
+def historical_telemetry_graphs():
+    # Historical Telemetry Trends
+    st.divider()
+    st.subheader("Historical Telemetry Trends")
+    st.caption(
+        "Track aircraft measurements as the simulation progresses. "
+        "Showing the most recent 300 readings."
+    )
+
+    history_df = pd.DataFrame(st.session_state.telemetry_history)
+
+    if not history_df.empty:
+        chart_left, chart_right = st.columns(2, gap="medium")
+
+        with chart_left:
+            # Battery and motor temperatures
+            temp_fig = px.line(
+                history_df,
+                x="tick",
+                y=["battery_temp_c", "motor_temp_c"],
+                labels={
+                    "tick": "Simulation Tick",
+                    "value": "Temperature (°C)",
+                    "variable": "Component",
+                },
+                color_discrete_map={
+                    "battery_temp_c": "#38BDF8",
+                    "motor_temp_c": "#F59E0B",
+                },
+                title="Temperature Trends",
+            )
+            temp_fig.update_layout(
+                template="plotly_dark",
+                height=320,
+                margin=dict(l=10, r=10, t=50, b=10),
+                legend_title_text="",
+                yaxis=dict(
+                    range=[0, 100],
+                    dtick=10,
+                    minor=dict(
+                        tick0=0,
+                        dtick=5,
+                        showgrid=True,
+                        gridcolor="rgba(148, 163, 184, 0.12)",
+                    ),
+                ),
+            )
+            st.plotly_chart(
+                temp_fig,
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+
+            # Aircraft altitude
+            altitude_fig = px.line(
+                history_df,
+                x="tick",
+                y="altitude_ft",
+                labels={
+                    "tick": "Simulation Tick",
+                    "altitude_ft": "Altitude (ft)",
+                },
+                title="Altitude",
+            )
+            altitude_fig.update_traces(
+                line=dict(color="#A78BFA", width=2)
+            )
+            altitude_fig.update_layout(
+                template="plotly_dark",
+                height=300,
+                margin=dict(l=10, r=10, t=50, b=10),
+                showlegend=False,
+            )
+            st.plotly_chart(
+                altitude_fig,
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+
+            # Battery charge
+            battery_fig = px.line(
+                history_df,
+                x="tick",
+                y="battery_pct",
+                labels={
+                    "tick": "Simulation Tick",
+                    "battery_pct": "Battery Charge (%)",
+                },
+                title="Battery Charge",
+            )
+            battery_fig.update_traces(
+                line=dict(color="#22C55E", width=2)
+            )
+            battery_fig.update_layout(
+                template="plotly_dark",
+                height=300,
+                margin=dict(l=10, r=10, t=50, b=10),
+                showlegend=False,
+                yaxis=dict(
+                    range=[0, 100],
+                    dtick=10,
+                ),
+            )
+            st.plotly_chart(
+                battery_fig,
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+
+        with chart_right:
+            # Airspeed and wind speed
+            speed_fig = px.line(
+                history_df,
+                x="tick",
+                y=["airspeed_kt", "wind_kt"],
+                labels={
+                    "tick": "Simulation Tick",
+                    "value": "Speed (kt)",
+                    "variable": "Measurement",
+                },
+                color_discrete_map={
+                    "airspeed_kt": "#38BDF8",
+                    "wind_kt": "#F59E0B",
+                },
+                title="Airspeed & Wind",
+            )
+            speed_fig.update_layout(
+                template="plotly_dark",
+                height=320,
+                margin=dict(l=10, r=10, t=50, b=10),
+                legend_title_text="",
+            )
+            st.plotly_chart(
+                speed_fig,
+                use_container_width=True,
+                config={"displayModeBar": False},
+            )
+
+            # Vertical speed
+            vertical_fig = px.line(
+                history_df,
+                x="tick",
+                y="vertical_speed_fpm",
+                labels={
+                    "tick": "Simulation Tick",
+                    "vertical_speed_fpm": "Vertical Speed (ft/min)",
+                },
+                title="Vertical Speed",
+            )
+            vertical_fig.update_traces(
+                line=dict(color="#F472B6", width=2)
+            )
+            vertical_fig.update_layout(
+                template="plotly_dark",
+                height=300,
+                margin=dict(l=10, r=10, t=50, b=10),
+                showlegend=False,
+                uirevision="vertical_speed",
+                yaxis=dict(
+                    range=[-50, 50],
+                    dtick=10,
+                    zeroline=True,
+                    zerolinecolor="#64748B",
+                    gridcolor="#273344",
+                ),
+            )
+            st.plotly_chart(
+                vertical_fig,
+                use_container_width=True,
+                config={"displayModeBar": False},
+                key="vertical_speed_chart",
+            )
+    else:
+        st.info("Telemetry history will appear once readings are available.")
 
 live_dashboard()
+historical_telemetry_graphs()

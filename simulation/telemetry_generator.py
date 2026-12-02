@@ -112,7 +112,7 @@ def generate_telemetry(scenario="normal"):
     data = {
         "altitude_ft": random.randint(1000, 1500),
         "airspeed_kt": random.randint(55, 75),
-        "vertical_speed_fpm": random.randint(-100, 100),
+        "vertical_speed_fpm": 0,
 
         "wind_kt": random.randint(8, 15),
 
@@ -339,22 +339,25 @@ def advance_simulation(simulation):
     )
 
     # Introduce small flight measurement fluctuations.
+    previous_altitude = data["altitude_ft"]
+
     data["altitude_ft"] = max(
         0,
-        data["altitude_ft"] + random.randint(-3, 3)
+        data["altitude_ft"] + random.uniform(-0.2, 0.2)
     )
+
+    # Calculate vertical speed from altitude change.
+    # Each simulation tick represents approximately 0.25 seconds.
+    data["vertical_speed_fpm"] = (
+        data["altitude_ft"] - previous_altitude
+    ) * 240
 
     data["airspeed_kt"] = max(
         0,
         data["airspeed_kt"] + random.randint(-1, 1)
     )
 
-    data["vertical_speed_fpm"] = move_toward(
-        data["vertical_speed_fpm"],
-        0,
-        max_step=15,
-        noise=2
-    )
+
 
     # Update propulsion status after gradual degradation
     if scenario in ("motor_failure", "combined"):

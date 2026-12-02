@@ -36,7 +36,7 @@ SCENARIO_DESCRIPTIONS = {
 
 
 # Each scenario lasts this many (45) telemetry updates.
-SCENARIO_DURATION = 45
+SCENARIO_DURATION = 20
 
 
 # Automatically progressing flight scenario sequence.

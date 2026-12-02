@@ -101,6 +101,16 @@ st.sidebar.radio(
     key="telemetry_mode",
 )
 
+# Initialize real-world elapsed-time tracking.
+if "simulation_elapsed_seconds" not in st.session_state:
+    st.session_state.simulation_elapsed_seconds = 0.0
+
+if "simulation_started_at" not in st.session_state:
+    st.session_state.simulation_started_at = None
+
+if "simulation_last_tick_at" not in st.session_state:
+    st.session_state.simulation_last_tick_at = None
+
 if st.session_state.telemetry_mode == "Manual":
 
     #Entering manual mode
@@ -115,6 +125,8 @@ if st.session_state.telemetry_mode == "Manual":
         )
         st.session_state.simulation_running = False
         st.session_state.automatic_telemetry_stopped = False
+        st.session_state.simulation_elapsed_seconds = 0.0
+        st.session_state.simulation_started_at = None
         st.session_state.telemetry_history = []
 
     st.sidebar.caption(
@@ -151,6 +163,8 @@ else:
         st.session_state.simulation = initialize_simulation(mode="autonomous")
         st.session_state.simulation_running = False
         st.session_state.automatic_telemetry_stopped = False
+        st.session_state.simulation_elapsed_seconds = 0.0
+        st.session_state.simulation_started_at = None
         st.session_state.telemetry_history = []
 
     st.sidebar.caption(
@@ -163,6 +177,13 @@ else:
             use_container_width=True,
             key="pause_automatic_telemetry",
         ):
+            if st.session_state.simulation_started_at is not None:
+                st.session_state.simulation_elapsed_seconds += (
+                    time.monotonic()
+                    - st.session_state.simulation_started_at
+                )
+
+            st.session_state.simulation_started_at = None
             st.session_state.simulation_running = False
             st.session_state.automatic_telemetry_stopped = True
             st.rerun()
@@ -177,6 +198,7 @@ else:
             type="primary",
             use_container_width=True,
         ):
+            st.session_state.simulation_started_at = time.monotonic()
             st.session_state.simulation_running = True
             st.session_state.automatic_telemetry_stopped = False
             st.rerun()
@@ -210,6 +232,8 @@ if st.sidebar.button(
 
     st.session_state.simulation_running = False
     st.session_state.automatic_telemetry_stopped = False
+    st.session_state.simulation_elapsed_seconds = 0.0
+    st.session_state.simulation_started_at = None
     st.session_state.telemetry_history = []
 
     st.session_state.assessment = None
@@ -890,8 +914,13 @@ def telemetry_card(column, icon, label, value, unit, severity="normal"):
 
 
 def render_alert_cards(alerts_to_show, css_class, label_class, label_text):
+    if not alerts_to_show:
+        return
+
+    cards = []
+
     for alert in alerts_to_show:
-        st.markdown(f"""
+        cards.append(f"""
         <div class="alert-card {css_class}">
             <div class="alert-header {label_class}">
                 {label_text}
@@ -903,8 +932,9 @@ def render_alert_cards(alerts_to_show, css_class, label_class, label_text):
                 {escape(str(alert.get('message', '')))}
             </div>
         </div>
+        """)
 
-        """, unsafe_allow_html=True)
+    st.markdown("\n".join(cards), unsafe_allow_html=True)
 
 def render_assessment_report(assessment, telemetry, alerts):
     scenario = str(
@@ -959,12 +989,53 @@ def request_assessment():
 )
 def live_dashboard():
 
-    # Advance telemetry on timer ticks only
-    if (
-        st.session_state.simulation_running
-        and not st.session_state.assessment_requested
-    ):
-        advance_simulation(st.session_state.simulation)
+    fragment_start = time.monotonic()
+
+    # Ensure elapsed-time state exists before the dashboard uses it.
+    if "simulation_elapsed_seconds" not in st.session_state:
+        st.session_state.simulation_elapsed_seconds = 0.0
+
+    if "simulation_started_at" not in st.session_state:
+        st.session_state.simulation_started_at = (
+            time.monotonic()
+            if st.session_state.simulation_running
+            else None
+        )
+
+    # TEMPORARY: Count live fragment executions
+    if "live_fragment_runs" not in st.session_state:
+        st.session_state.live_fragment_runs = 0
+
+    st.session_state.live_fragment_runs += 1
+
+    # Advance telemetry according to real elapsed time.
+    if st.session_state.simulation_running:
+
+        now = time.monotonic()
+        last_tick = st.session_state.simulation_last_tick_at
+
+        if (
+            last_tick is None
+            or st.session_state.assessment_requested
+            or st.session_state.assessment_in_progress
+        ):
+            st.session_state.simulation_last_tick_at = now
+
+        else:
+            tick_interval = 0.25
+            elapsed = now - last_tick
+            ticks_due = int(elapsed / tick_interval)
+
+            for _ in range(ticks_due):
+                advance_simulation(st.session_state.simulation)
+
+            if ticks_due > 0:
+                st.session_state.simulation_last_tick_at = (
+                    last_tick + ticks_due * tick_interval
+                )
+
+    else:
+        st.session_state.simulation_last_tick_at = None
 
     data = st.session_state.simulation["telemetry"]
 
@@ -991,6 +1062,16 @@ def live_dashboard():
     if len(history) > 300:
         del history[:-300]
 
+    elapsed_seconds = st.session_state.simulation_elapsed_seconds
+
+    if (
+        st.session_state.simulation_running
+        and st.session_state.simulation_started_at is not None
+    ):
+        elapsed_seconds += (
+            time.monotonic() - st.session_state.simulation_started_at
+        )
+
     mode_label = st.session_state.telemetry_mode
     run_label = (
         "RUNNING" if st.session_state.simulation_running
@@ -999,7 +1080,7 @@ def live_dashboard():
     )
     st.caption(
         f"Mode: {mode_label} | Status: {run_label} "
-        f"| Elapsed: {st.session_state.simulation['total_ticks']} seconds "
+        f"| Elapsed: {elapsed_seconds:.1f} seconds "
         f"| Scenario: {escape(str(data.get('scenario', 'unknown')).replace('_', ' ').title())}"
     )
 
@@ -1068,30 +1149,36 @@ def live_dashboard():
 
             <div style="
                 display: flex;
+                align-items: center;
                 justify-content: space-between;
+                gap: 8px;
+                min-height: 24px;
                 border-top: 1px solid #273344;
                 padding-top: 12px;
                 margin-top: 8px;
             ">
-                <span style="color: #94A3B8; font-size: 13px;">
+                <span style="color: #94A3B8; font-size: 13px; line-height: 1; white-space: nowrap;">
                     Critical Alerts
                 </span>
-                <strong style="color: #EF4444; font-size: 16px;">
+                <strong style="color: #EF4444; font-size: 16px; line-height: 1; flex-shrink: 0;">
                     {len(critical_alerts)}
                 </strong>
             </div>
 
             <div style="
                 display: flex;
+                align-items: center;
                 justify-content: space-between;
+                gap: 8px;
+                min-height: 24px;
                 border-top: 1px solid #273344;
                 padding-top: 12px;
                 margin-top: 12px;
             ">
-                <span style="color: #94A3B8; font-size: 13px;">
+                <span style="color: #94A3B8; font-size: 13px; line-height: 1; white-space: nowrap;">
                     Warning Alerts
                 </span>
-                <strong style="color: #F59E0B; font-size: 16px;">
+                <strong style="color: #F59E0B; font-size: 16px; line-height: 1; flex-shrink: 0;">
                     {len(warning_alerts)}
                 </strong>
             </div>
@@ -1099,7 +1186,7 @@ def live_dashboard():
         """)
 
 
-    # Monitoring Alerts - right column
+    # Monitoring Alerts - left column
     with left_col:
         st.subheader("Monitoring Alerts")
 
@@ -1192,6 +1279,18 @@ def live_dashboard():
     # Temperature monitoring - right column
     with right_col:
         st.subheader("Temperature Monitoring")
+        st.markdown(
+            """<div style="
+                font-size: 17px;
+                font-weight: 600;
+                line-height: 1.3;
+                white-space: normal;
+                overflow-wrap: break-word;
+                margin-top: -10px;
+                margin-bottom: 2px;
+            ">Aircraft Component Temperatures</div>""",
+            unsafe_allow_html=True,
+        )
 
         temperature_data = pd.DataFrame({
             "Component": ["Battery", "Motor"],
@@ -1213,7 +1312,7 @@ if motor_severity == "warning" else "#22C55E"
 color="Component", color_discrete_map={
             "Battery": battery_color, "Motor": motor_color,
         },
-        text="Temperature (°C)", title="Aircraft Component Temperatures", )
+        text="Temperature (°C)", )
 
         fig.update_layout( template="plotly_dark", paper_bgcolor="#151C26", 
             plot_bgcolor="#151C26", font=dict(
@@ -1221,16 +1320,10 @@ color="Component", color_discrete_map={
                 family="Arial",
                 size=12,
             ),
-            title=dict(
-                text="Aircraft Component Temperatures",
-                font=dict(size=17, color="#E6EDF7"),
-                x=0.02,
-                xanchor="left",
-            ),
             xaxis_title=None,
             yaxis_title="Temperature (°C)",
             showlegend=False,
-            margin=dict(l=25, r=15, t=55, b=30),
+            margin=dict(l=25, r=15, t=20, b=30),
             height=320,
           	width=None,
 		autosize=True,
@@ -1283,6 +1376,7 @@ color="Component", color_discrete_map={
             0%, 100% { fill: #EF4444 !important; }
             50% { fill: #7F1D1D !important; }
         }
+
         """
 
         if battery_severity == "warning":
@@ -1521,6 +1615,7 @@ color="Component", color_discrete_map={
         "AAM FlightAssist AI | Advanced Air Mobility Hackathon "
         "| Simulated Demonstration"
     )
+
 
 @st.fragment(
     run_every="1s" if st.session_state.simulation_running else None

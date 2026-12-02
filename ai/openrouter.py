@@ -31,7 +31,7 @@ MODEL = os.getenv(
 )
 
 REQUEST_TIMEOUT = 90
-MAX_TOKENS = 3000
+MAX_TOKENS = 3500
 DEFAULT_RETRIEVAL_RESULTS = 3   #new
 
 #System Prompt - AI Instructions ----------------------
@@ -288,9 +288,18 @@ def build_retrieval_query(assessment_context):
         alert_descriptions.append({
             "name": alert.get("name", alert.get("type", "Unknown alert")),
             "severity": alert.get("severity", "unknown"),
-            "description": alert.get("description", ""),
-            "observed_value": alert.get("value"),
-            "threshold": alert.get("threshold")
+            "description": alert.get(
+                "description",
+                alert.get("message", "")
+            ),
+            "observed_value": alert.get(
+                "observed_value",
+                alert.get("value")
+            ),
+            "threshold": alert.get("threshold"),
+            "comparison": alert.get("comparison"),
+            "unit": alert.get("unit"),
+            "expected_value": alert.get("expected_value")
         })
 
     query_context = {
@@ -526,5 +535,4 @@ def generate_flight_assessment(
         raise RuntimeError(
             f"Unable to connect to OpenRouter: {exc}"
         ) from exc
-
 

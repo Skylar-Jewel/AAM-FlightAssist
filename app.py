@@ -1385,33 +1385,32 @@ def live_dashboard():
         )
 
         #Previous assessment history
-        with st.expander("Previous AI Assessments"):
-            for index, report in enumerate(
-                reversed(st.session_state.assessment_history)
-            ):
-                report_number = (
-                    len(st.session_state.assessment_history) - index
-                )
+        previous_reports = st.session_state.assessment_history[:-1]
 
-                st.markdown(f"**Report {report_number}**")
+        if previous_reports:
+            with st.expander("Previous AI Assessments"):
+                for index, report in enumerate(reversed(previous_reports)):
+                    report_number = len(previous_reports) - index
 
-                st.caption(
-                    f"Tick: {report['tick']} | "
-                    f"Scenario: "
-                    f"{report['scenario'].replace('_', ' ').title()} | "
-                    f"Active alerts: {report['alerts']}"
-                )
+                    st.markdown(f"**Report {report_number}**")
 
-                if report.get("trigger"):
-                    st.caption(f"Trigger: {report['trigger']}")
+                    st.caption(
+                        f"Tick: {report['tick']} | "
+                        f"Scenario: "
+                        f"{report['scenario'].replace('_', ' ').title()} | "
+                        f"Active alerts: {report['alerts']}"
+                    )
 
-                render_assessment_report(
-                    report["assessment"],
-                    report.get("telemetry", {}),
-                    report.get("alert_details", []),
-                )
+                    if report.get("trigger"):
+                        st.caption(f"Trigger: {report['trigger']}")
 
-                st.divider()
+                    render_assessment_report(
+                        report["assessment"],
+                        report.get("telemetry", {}),
+                        report.get("alert_details", []),
+                    )
+
+                    st.divider()
 
     st.caption(
         "AAM FlightAssist AI | Advanced Air Mobility Hackathon "

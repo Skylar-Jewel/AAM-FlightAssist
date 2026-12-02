@@ -13,6 +13,8 @@ import os
 import json
 from pathlib import Path
 
+import hashlib
+
 import requests
 from dotenv import load_dotenv
 
@@ -20,8 +22,25 @@ from ai.rag import retrieve_relevant_context #RAG import
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-load_dotenv(PROJECT_ROOT / ".env")
-load_dotenv(PROJECT_ROOT / "connect-api-llm" / ".env", override=False)
+# Load local environment files.
+# Existing environment variables (including Cloud Run secrets)
+# take priority over .env files.
+load_dotenv(PROJECT_ROOT / ".env", override=False)
+load_dotenv(
+    PROJECT_ROOT / "connect-api-llm" / ".env",
+    override=False
+)
+
+#Retrieve OpenRouter config
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
+
+if not OPENROUTER_API_KEY:
+    raise RuntimeError(
+        "OPENROUTER_API_KEY is not configured. "
+        "Check your local .env or Cloud Run Secret Manager configuration."
+    )
+
+OPENROUTER_API_KEY = OPENROUTER_API_KEY.strip()
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 
@@ -354,12 +373,21 @@ def generate_flight_assessment(
         str: AI-generated flight assessment.
     """
 
-    api_key = os.getenv("OPENROUTER_API_KEY")
+    api_key = OPENROUTER_API_KEY
 
-    if not api_key:
-        raise RuntimeError(
-            "OPENROUTER_API_KEY not found. Check your .env file."
-        )
+#open router key issue debugging
+# OpenRouter credential diagnostics
+    fingerprint = hashlib.sha256(
+        api_key.encode("utf-8")
+    ).hexdigest()[:12]
+
+    print("\n========== OPENROUTER DEBUG ==========")
+    print(f"API key loaded: {bool(api_key)}")
+    print(f"API key length: {len(api_key)}")
+    print(f"API key fingerprint: {fingerprint}")
+    print(f"Whitespace detected: {api_key != api_key.strip()}")
+    print(f"Model: {MODEL}")
+    print("======================================\n")
 
     assessment_context = build_assessment_context(
         telemetry,

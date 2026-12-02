@@ -1,16 +1,11 @@
-#RAG Pipeline for AAM Flight Assist
-#What this does: load relevant documents, extract text, split extracted text into chunks, generate embeddings in Gemini, save embeddedings and document metadata, retrieve relevant passages using cosine
+#RAG Pipeline for AAM Flight Assist - done locally
 
-
-import os
 import json
 from pathlib import Path
 
 import numpy as np
-from dotenv import load_dotenv
 from pypdf import PdfReader
-from google import genai
-from google.genai import types
+from sentence_transformers import SentenceTransformer
 
 
 #Project configuration
@@ -21,37 +16,21 @@ VECTORSTORE_DIR = PROJECT_ROOT / "vectorstore"
 
 CHUNKS_PATH = VECTORSTORE_DIR / "document_chunks.json"
 EMBEDDINGS_PATH = VECTORSTORE_DIR / "embeddings.npz"
-load_dotenv(PROJECT_ROOT / ".env")
+#Local embedding model
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 
-EMBEDDING_MODEL = "gemini-embedding-001"
+#Query instructionfor short search queries
+QUERY_INSTRUCTION = (
+    "Represent this sentence for searching relevant passages: "
+)
+
+_LOCAL_EMBEDDER = None
 
 CHUNK_SIZE = 1200
 CHUNK_OVERLAP = 200
 
 EMBEDDING_BATCH_SIZE = 32
 DEFAULT_TOP_K = 5
-
-
-#Gemeni
-def get_embedding_client():
-    """
-    Initialize the Gemini client using an API key
-    stored in the project's .env file.
-    """
-
-    api_key = (
-        os.getenv("GOOGLE_API_KEY")
-        or os.getenv("GOOGLE_API_KEY")
-    )
-
-    if not api_key:
-        raise RuntimeError(
-            "Google Gemini API key not found. "
-            "Add GOOGLE_API_KEY or GOOGLE_API_KEY to .env."
-        )
-
-    return genai.Client(api_key=api_key)
-
 
 #Document loading ------------------------------------------------------------
 def load_documents(directory=DOCUMENTS_DIR):
@@ -178,7 +157,7 @@ def chunk_documents(
             if end >= len(text):
                 break
 
-            start = max(0, end - overlap)
+            start = max(end - overlap, start + 1)
 
     print(f"Created {len(chunks)} text chunks.")
 
@@ -186,79 +165,79 @@ def chunk_documents(
 
 
 #Embedded generation logic
+
+def get_embedding_model():
+    """
+    Load the local Sentence Transformer model.
+
+    The model is loaded once and reused for subsequent
+    document and query embedding operations.
+    """
+
+    global _LOCAL_EMBEDDER
+
+    if _LOCAL_EMBEDDER is None:
+        print(f"[RAG] Loading local embedding model: {EMBEDDING_MODEL}")
+
+        _LOCAL_EMBEDDER = SentenceTransformer(
+            EMBEDDING_MODEL,
+            device="cpu"
+        )
+
+        print("[RAG] Local embedding model loaded.")
+
+    return _LOCAL_EMBEDDER
+
+
 def generate_embeddings(
     texts,
     task_type="RETRIEVAL_DOCUMENT"
 ):
     """
-    Generate Gemini embeddings for a list of text passages.
+    Generate normalized embeddings locally.
 
     Documents use RETRIEVAL_DOCUMENT.
     Search queries use RETRIEVAL_QUERY.
+
+    No external embedding API is required.
     """
 
     if not texts:
         return np.empty((0, 0), dtype=np.float32)
 
-    client = get_embedding_client()
+    model = get_embedding_model()
 
-    all_embeddings = []
-
-    for start in range(
-        0,
-        len(texts),
-        EMBEDDING_BATCH_SIZE
-    ):
-
-        batch = texts[
-            start:start + EMBEDDING_BATCH_SIZE
+    if task_type == "RETRIEVAL_QUERY":
+        texts = [
+            QUERY_INSTRUCTION + text
+            for text in texts
         ]
 
-        response = client.models.embed_content(
-            model=EMBEDDING_MODEL,
-            contents=batch,
-            config=types.EmbedContentConfig(
-                task_type=task_type
-            )
-        )
-
-        if not response.embeddings:
-            raise RuntimeError(
-                "Gemini returned no embeddings."
-            )
-
-        batch_embeddings = [
-            embedding.values
-            for embedding in response.embeddings
-        ]
-
-        if len(batch_embeddings) != len(batch):
-            raise RuntimeError(
-                "Embedding count did not match input count."
-            )
-
-        all_embeddings.extend(batch_embeddings)
-
-        print(
-            f"Embedded {min(start + len(batch), len(texts))}"
-            f"/{len(texts)} chunks."
-        )
+    embeddings = model.encode(
+        texts,
+        batch_size=EMBEDDING_BATCH_SIZE,
+        show_progress_bar=True,
+        convert_to_numpy=True,
+        normalize_embeddings=True
+    )
 
     embeddings = np.asarray(
-        all_embeddings,
+        embeddings,
         dtype=np.float32
     )
 
-    #Normalize vectors - needed for cosine 
-    norms = np.linalg.norm(
-        embeddings,
-        axis=1,
-        keepdims=True
+    if not np.isfinite(embeddings).all():
+        raise RuntimeError(
+            "Local embedding model produced invalid values."
+        )
+
+    print(
+        f"[RAG] Generated {len(embeddings)} local embeddings. "
+        f"Dimensions: {embeddings.shape[1]}"
     )
 
-    embeddings = embeddings / np.maximum(norms, 1e-12)
-
     return embeddings
+
 
 
 #Detect document change
@@ -301,9 +280,14 @@ def build_vector_index(force_rebuild=False):
         exist_ok=True
     )
 
-    manifest = get_document_manifest()
+    manifest = {
+        "files": get_document_manifest(),
+        "model": EMBEDDING_MODEL,
+        "chunk_size": CHUNK_SIZE,
+        "overlap": CHUNK_OVERLAP,
+    }
 
-    if not manifest:
+    if not manifest["files"]:
         raise FileNotFoundError(
             "No PDF files found in the documents directory."
         )
@@ -405,6 +389,14 @@ def build_vector_index(force_rebuild=False):
 
     return chunks, embeddings
 
+    
+_INDEX_CACHE = None
+
+def get_index():
+    global _INDEX_CACHE
+    if _INDEX_CACHE is None:
+        _INDEX_CACHE = build_vector_index()
+    return _INDEX_CACHE
 
 #Retrieve relevant docs
 def retrieve_relevant_context(
@@ -420,40 +412,46 @@ def retrieve_relevant_context(
     Returns:
         Formatted text containing document references.
     """
-
     if not query or not query.strip():
+        print("[RAG] Empty retrieval query.")
         return ""
 
     if top_k <= 0:
         raise ValueError("top_k must be positive.")
 
-    chunks, document_embeddings = build_vector_index()
+    print("[RAG] Starting document retrieval...")
+    print(f"[RAG] Query: {query}")
 
-    #Generate embedding for the search
+    chunks, document_embeddings = get_index()
+
+    print(f"[RAG] Loaded {len(chunks)} chunks.")
+    print(f"[RAG] Embedding dimensions: {document_embeddings.shape}")
+
     query_embedding = generate_embeddings(
         [query],
         task_type="RETRIEVAL_QUERY"
     )[0]
 
-    #Calculate cosine similarity
+    print("[RAG] Query embedding generated successfully.")
+
     similarities = np.dot(
         document_embeddings,
         query_embedding
     )
 
-    #Get highest scoring chunks
-    top_indices = np.argsort(
-        similarities
-    )[::-1][:top_k]
+    top_indices = np.argsort(similarities)[::-1][:top_k]
 
     retrieved_chunks = []
 
     for index in top_indices:
 
         chunk = chunks[int(index)]
+        similarity = float(similarities[index])
 
-        similarity = float(
-            similarities[index]
+        print(
+            f"[RAG] Retrieved: {chunk['source']} "
+            f"| Page {chunk['page']} "
+            f"| Similarity: {similarity:.4f}"
         )
 
         retrieved_chunks.append(
@@ -468,4 +466,8 @@ CONTENT:
 """
         )
 
-    return "\n\n".join(retrieved_chunks)
+    result = "\n\n".join(retrieved_chunks)
+
+    print(f"[RAG] Successfully retrieved {len(retrieved_chunks)} chunks.")
+
+    return result

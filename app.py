@@ -30,24 +30,27 @@ st.set_page_config(
 
 
 # Dashboard Header
-st.title("✈️ AAM FlightAssist AI")
+st.markdown("""
+<div class="dashboard-header">
+    <div class="dashboard-eyebrow">
+        ADVANCED AIR MOBILITY | FLIGHT OPERATIONS CENTER
+    </div>
+    <div class="dashboard-title">
+        ✈ AAM FlightAssist AI
+    </div>
+    <div class="dashboard-subtitle">
+        Intelligent Flight Monitoring & Decision Support
+    </div>
+</div>
 
-st.markdown(
-    "Intelligent Flight Monitoring & Decision Support"
-)
-
-st.caption(
-    "ADVANCED AIR MOBILITY  |  FLIGHT OPERATIONS CENTER"
-)
+<div class="dashboard-disclaimer">
+    <strong>DEMONSTRATION ENVIRONMENT</strong> — All aircraft
+    measurements are simulated. This application does not provide
+    certified aircraft operating limits or flight authorization.
+</div>
+""", unsafe_allow_html=True)
 
 st.divider()
-
-
-st.info(
-    "Demonstration environment: all aircraft measurements "
-    "are simulated. This application does not provide "
-    "certified aircraft operating limits or flight authorization."
-)
 
 
 # Continuous Simulation State
@@ -203,96 +206,549 @@ if st.sidebar.button("Reset Telemetry", use_container_width=True):
 
 #Dashboard CSS - reworked to inject once 
 st.markdown("""
+
 <style>
-/* ---- Status cards ---- */
+/* ==========================================
+   AAM FLIGHTASSIST — MINIMALIST DARK THEME
+   ========================================== */
+
+:root {
+    --bg-main: #0B0F14;
+    --bg-card: #151C26;
+    --bg-card-hover: #1B2532;
+    --bg-sidebar: #101720;
+    --border: #273344;
+
+    --accent: #38BDF8;
+    --accent-hover: #0EA5E9;
+
+    --text-primary: #E6EDF7;
+    --text-secondary: #94A3B8;
+    --text-muted: #64748B;
+
+    --success: #22C55E;
+    --warning: #F59E0B;
+    --critical: #EF4444;
+}
+
+/* Main application background */
+
+.stApp {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+}
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+[data-testid="stMain"] {
+    background-color: var(--bg-main);
+}
+
+/* Main content spacing */
+
+.block-container {
+    padding-top: 2.2rem;
+    padding-bottom: 3rem;
+    max-width: 1500px;
+}
+
+
+/* Sidebar */
+
+[data-testid="stSidebar"] {
+    background-color: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    background-color: var(--bg-sidebar);
+}
+
+[data-testid="stSidebar"] h1,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+    color: var(--text-primary);
+}
+
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label {
+    color: var(--text-secondary);
+}
+
+/* Sidebar styling */
+
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h1,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h2,
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] h3 {
+    color: var(--text-primary);
+    font-weight: 700;
+    letter-spacing: -0.3px;
+}
+
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] {
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+/* Sidebar radio options */
+
+[data-testid="stSidebar"] [data-testid="stRadio"] label {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* Sidebar dropdown */
+
+[data-testid="stSidebar"] [data-baseweb="select"] > div {
+    background-color: #151C26;
+    border: 1px solid #273344;
+    border-radius: 8px;
+    min-height: 42px;
+}
+
+[data-testid="stSidebar"] [data-baseweb="select"] > div:hover {
+    border-color: #38BDF8;
+}
+
+/* Sidebar buttons */
+
+[data-testid="stSidebar"] .stButton > button {
+    min-height: 42px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 650;
+    transition: all 0.2s ease;
+}
+
+[data-testid="stSidebar"] .stButton > button:not([kind="primary"]) {
+    background-color: #17212E;
+    border: 1px solid #273344;
+}
+
+[data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {
+    background-color: #20364C;
+    border-color: #38BDF8;
+}
+
+/* Sidebar spacing */
+
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    gap: 0.85rem;
+}
+
+
+/* Typography */
+
+h1, h2, h3, h4 {
+    color: var(--text-primary) !important;
+    letter-spacing: -0.5px;
+}
+
+h1 {
+    font-weight: 750 !important;
+}
+
+h2, h3 {
+    font-weight: 650 !important;
+}
+
+p {
+    color: var(--text-secondary);
+}
+
+small {
+    color: var(--text-muted);
+}
+
+/* Section separators */
+
+hr {
+    border-color: var(--border) !important;
+    opacity: 0.8;
+}
+
+/* Buttons */
+.stButton > button {
+    background-color: #172536;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+.stButton > button:hover {
+    background-color: #20364C;
+    border-color: var(--accent);
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Primary buttons - Start Telemetry */
+.stButton > button[kind="primary"] {
+    background-color: #0EA5E9 !important;
+    border: 1px solid #0EA5E9 !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+    font-weight: 700;
+}
+
+.stButton > button[kind="primary"]:hover {
+    background-color: #0284C7 !important;
+    border-color: #38BDF8 !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Input controls */
+
+.stSelectbox div[data-baseweb="select"] > div,
+.stRadio [role="radiogroup"] {
+    border-color: var(--border);
+}
+
+[data-baseweb="select"] > div {
+    background-color: var(--bg-card);
+    border-color: var(--border);
+}
+
+/* Containers */
+
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+/* Status cards */
+
 .status-card {
-    background-color: #162235;
-    border: 1px solid #26374F;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 20px;
     min-height: 125px;
 }
+
 .status-label {
-    color: #94A3B8;
-    font-size: 14px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 650;
+    letter-spacing: 0.8px;
     margin-bottom: 12px;
 }
+
 .status-value {
     font-size: 27px;
     font-weight: 700;
-    color: #E6EDF7;
+    color: var(--text-primary);
 }
+
 .status-footer {
-    color: #64748B;
+    color: var(--text-muted);
     font-size: 12px;
     margin-top: 8px;
 }
 
-/* ---- Telemetry cards ---- */
+/* Telemetry cards */
+
 .telemetry-card {
-    background-color: #162235;
-    border: 1px solid #26374F;
+    background: linear-gradient(145deg, #151C26, #111923);
+    border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 18px;
-    min-height: 115px;
+    padding: 20px;
+    min-height: 135px;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
-.telemetry-label {
-    color: #94A3B8;
-    font-size: 13px;
-    font-weight: 500;
-    margin-bottom: 12px;
+
+.telemetry-card:hover {
+    border-color: #38BDF8;
+    background: #1B2532;
+    transform: translateY(-2px);
 }
-.telemetry-value {
-    color: #E6EDF7;
-    font-size: 25px;
-    font-weight: 700;
-}
-.telemetry-unit {
-    color: #94A3B8;
-    font-size: 13px;
-    font-weight: 400;
-}
+
 .telemetry-icon {
     font-size: 20px;
+    margin-bottom: 12px;
+    line-height: 1;
+}
+
+.telemetry-label {
+    color: var(--text-secondary);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    margin-bottom: 10px;
+}
+
+.telemetry-value {
+    color: var(--text-primary);
+    font-size: 30px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+}
+
+.telemetry-unit {
+    color: var(--text-muted);
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-left: 3px;
+}
+
+/* Alert cards */
+
+.alert-card {
+    background: linear-gradient(145deg, #151C26, #111923);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    transition: border-color 0.2s ease;
+}
+
+.alert-card:hover {
+    border-color: #3B526B;
+}
+
+.critical-card {
+    border-left: 4px solid var(--critical);
+    background: linear-gradient(100deg, #261719, #151C26 65%);
+}
+
+.warning-card {
+    border-left: 4px solid var(--warning);
+    background: linear-gradient(100deg, #292318, #151C26 65%);
+}
+
+.other-card {
+    border-left: 4px solid var(--accent);
+}
+
+.alert-header {
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+}
+
+.critical-label {
+    color: var(--critical);
+}
+
+.warning-label {
+    color: var(--warning);
+}
+
+.other-label {
+    color: var(--accent);
+}
+
+.alert-type {
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    margin-left: 8px;
+}
+
+.alert-message {
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.6;
+}
+
+.no-alerts {
+    background: linear-gradient(145deg, #14251E, #151C26);
+    border: 1px solid #22543D;
+    border-left: 4px solid var(--success);
+    border-radius: 10px;
+    padding: 22px;
+    color: var(--success);
+    text-align: center;
+}
+
+.no-alerts strong {
+    font-size: 14px;
+    letter-spacing: 0.8px;
+}
+
+.no-alerts span {
+    display: block;
+    margin-top: 8px;
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+/* AI Flight Assessment */
+
+.ai-intro-card {
+    background: linear-gradient(145deg, #172536, #151C26);
+    border: 1px solid #273344;
+    border-left: 4px solid #38BDF8;
+    border-radius: 12px;
+    padding: 22px;
+    margin: 12px 0;
+}
+
+.ai-intro-title {
+    color: #E6EDF7;
+    font-size: 19px;
+    font-weight: 750;
+    margin-bottom: 10px;
+}
+
+.ai-intro-description {
+    color: #94A3B8;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+.ai-disclaimer {
+    background: #101720;
+    border: 1px solid #273344;
+    border-radius: 8px;
+    padding: 12px 15px;
+    margin-top: 16px;
+    color: #94A3B8;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+.ai-result-heading {
+    color: #38BDF8;
+    font-size: 17px;
+    font-weight: 700;
     margin-bottom: 8px;
 }
 
-/* ---- Alert cards ---- */
-.alert-card {
-    background-color: #162235;
-    border-radius: 10px;
-    padding: 16px 20px;
-    margin-bottom: 12px;
-    border: 1px solid #26374F;
-}
-.critical-card { border-left: 5px solid #EF4444; }
-.warning-card  { border-left: 5px solid #F59E0B; }
-.other-card    { border-left: 5px solid #38BDF8; }
-.alert-header {
-    font-size: 13px;
-    font-weight: 700;
-    margin-bottom: 8px;
-}
-.critical-label { color: #EF4444; }
-.warning-label  { color: #F59E0B; }
-.other-label    { color: #38BDF8; }
-.alert-type {
-    color: #94A3B8;
-    font-size: 12px;
-    margin-left: 8px;
-}
-.alert-message {
+.ai-history-heading {
     color: #E6EDF7;
     font-size: 14px;
+    font-weight: 650;
 }
-.no-alerts {
-    background-color: #162235;
-    border: 1px solid #22C55E;
+
+/* Expanders */
+
+[data-testid="stExpander"] {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border);
     border-radius: 10px;
-    padding: 20px;
-    color: #22C55E;
-    text-align: center;
 }
+
+/* Notifications */
+
+[data-testid="stAlert"] {
+    border-radius: 10px;
+}
+
+/* Captions */
+
+.stCaption {
+    color: var(--text-muted);
+}
+
+/* Responsive adjustments */
+
+@media (max-width: 768px) {
+    .block-container {
+        padding-left: 1rem;
+        padding-right: 1rem;
+    }
+
+    .telemetry-card {
+    padding: 14px;
+    min-height: 120px;
+    }
+
+    .telemetry-value {
+        font-size: 24px;
+    }
+}
+
+/* Dashboard header */
+.dashboard-header {
+    padding: 10px 0 22px 0;
+}
+
+.dashboard-eyebrow {
+    color: #38BDF8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+}
+
+.dashboard-title {
+    color: #E6EDF7;
+    font-size: 34px;
+    font-weight: 750;
+    letter-spacing: -1px;
+    line-height: 1.2;
+    margin: 0;
+}
+
+.dashboard-subtitle {
+    color: #94A3B8;
+    font-size: 15px;
+    margin-top: 9px;
+}
+
+.dashboard-disclaimer {
+    background: #151C26;
+    border: 1px solid #273344;
+    border-left: 3px solid #38BDF8;
+    border-radius: 8px;
+    padding: 13px 16px;
+    color: #94A3B8;
+    font-size: 13px;
+    margin: 8px 0 22px 0;
+}
+
+/* Status overview cards */
+.status-card {
+    background: linear-gradient(145deg, #151C26, #111923);
+    border: 1px solid #273344;
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 132px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.status-card:hover {
+    border-color: #38BDF8;
+    transform: translateY(-2px);
+}
+
+.status-label {
+    color: #94A3B8;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.3px;
+    margin-bottom: 13px;
+}
+
+.status-value {
+    font-size: 27px;
+    font-weight: 750;
+    line-height: 1.2;
+}
+
+.status-footer {
+    color: #64748B;
+    font-size: 12px;
+    margin-top: 12px;
+}
+
 </style>
 """, unsafe_allow_html=True)
 
@@ -341,7 +797,7 @@ def request_assessment():
 
 # Live Dashboard
 @st.fragment(
-    run_every="1s" if st.session_state.simulation_running else None
+    run_every="250ms" if st.session_state.simulation_running else None
 )
 def live_dashboard():
 
@@ -415,6 +871,7 @@ def live_dashboard():
         status_color = "#22C55E"
         status_icon = "🟢"
 
+    
     col1, col2, col3 = st.columns(3)
 
     with col1:
@@ -512,27 +969,59 @@ def live_dashboard():
 
     fig.update_layout(
         template="plotly_dark",
-        paper_bgcolor="#0B1220",
-        plot_bgcolor="#162235",
-        font=dict(color="#E6EDF7", family="Arial"),
-        title=dict(font=dict(size=18), x=0.02),
-        xaxis_title="Aircraft Component",
+        paper_bgcolor="#151C26",
+        plot_bgcolor="#151C26",
+        font=dict(
+            color="#E6EDF7",
+            family="Arial",
+            size=12,
+        ),
+        title=dict(
+            text="Aircraft Component Temperatures",
+            font=dict(size=17, color="#E6EDF7"),
+            x=0.02,
+            xanchor="left",
+        ),
+        xaxis_title=None,
         yaxis_title="Temperature (°C)",
         showlegend=False,
-        margin=dict(l=20, r=20, t=80, b=20),
-        height=350,
+        margin=dict(l=35, r=25, t=65, b=35),
+        height=370,
+        bargap=0.55,
+        hoverlabel=dict(
+            bgcolor="#1B2532",
+            bordercolor="#38BDF8",
+            font=dict(color="#E6EDF7", size=13),
+        ),
     )
 
     fig.update_traces(
         textposition="inside",
         insidetextanchor="middle",
         texttemplate="%{y:.1f} °C",
-        textfont=dict(color="#FFFFFF", size=20, family="Arial"),
+        textfont=dict(
+            color="#FFFFFF",
+            size=19,
+            family="Arial",
+        ),
         marker_line_width=0,
+        hovertemplate="<b>%{x}</b><br>Temperature: %{y:.1f} °C<extra></extra>",
     )
 
-    fig.update_xaxes(showgrid=False, zeroline=False)
-    fig.update_yaxes(gridcolor="#26374F", zeroline=False)
+    fig.update_xaxes(
+        showgrid=False,
+        zeroline=False,
+        tickfont=dict(color="#94A3B8", size=13),
+        linecolor="#273344",
+    )
+
+    fig.update_yaxes(
+        gridcolor="#273344",
+        zeroline=False,
+        tickfont=dict(color="#94A3B8", size=11),
+        title_font=dict(color="#94A3B8", size=12),
+        rangemode="tozero",
+    )
 
     with st.container(border=True):
         st.plotly_chart(
@@ -581,8 +1070,7 @@ def live_dashboard():
         st.markdown("""
         <div class="no-alerts">
             <strong>✓ NO ABNORMALITIES DETECTED</strong>
-            <br>
-            <span style="font-size: 13px; color: #94A3B8;">
+            <span>
                 No alerts were generated by the current demonstration monitoring rules.
             </span>
         </div>
@@ -597,18 +1085,24 @@ def live_dashboard():
         "AI-powered interpretation of aircraft telemetry and monitoring alerts"
     )
 
-    with st.container(border=True):
-        st.markdown("### ✈️ FlightAssist AI")
-        st.write(
-            "Generate an AI assessment of the current simulated flight conditions. "
-            "The assistant will interpret telemetry, review monitoring alerts, "
-            "and identify potential areas requiring further verification."
-        )
-
-        st.info(
-            "This assessment is for demonstration and decision-support purposes "
-            "only. It does not provide flight authorization or certified operating guidance."
-        )
+    st.markdown("""
+    <div class="ai-intro-card">
+        <div class="ai-intro-title">
+            ✈️ FlightAssist AI
+        </div>
+        <div class="ai-intro-description">
+            Generate an AI assessment of the current simulated flight conditions.
+            The assistant will interpret telemetry, review monitoring alerts,
+            and identify potential areas requiring further verification.
+        </div>
+        <div class="ai-disclaimer">
+            <strong>DECISION-SUPPORT ONLY</strong><br>
+            This assessment is for demonstration purposes only.
+            It does not provide flight authorization or certified
+            aircraft operating guidance.
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
 
     #Manual assessment button
     manual_requested = st.button(
@@ -700,12 +1194,16 @@ def live_dashboard():
             finally:
 
                 st.session_state.assessment_in_progress = False
-    #Display latest assessment--------------------------------------
+    # Display latest assessment
     if st.session_state.assessment:
 
         st.divider()
 
-        st.markdown("### Latest AI-Generated Assessment")
+        st.markdown("""
+        <div class="ai-result-heading">
+            ✦ Latest AI-Generated Assessment
+        </div>
+        """, unsafe_allow_html=True)
 
         st.caption(
             st.session_state.assessment_trigger_reason
@@ -713,7 +1211,6 @@ def live_dashboard():
         )
 
         with st.container(border=True):
-
             st.markdown(
                 st.session_state.assessment
             )
@@ -722,7 +1219,7 @@ def live_dashboard():
     #Assessment history------------------------------------------
     if st.session_state.assessment_history:
 
-        with st.expander("Previous AI Assessments"):
+        with st.expander("📋 Previous AI Assessments"):
 
             for index, report in enumerate(
                 reversed(st.session_state.assessment_history)

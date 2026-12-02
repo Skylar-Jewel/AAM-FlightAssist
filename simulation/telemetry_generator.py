@@ -35,8 +35,8 @@ SCENARIO_DESCRIPTIONS = {
 }
 
 
-# Each scenario lasts this many (15) telemetry updates.
-SCENARIO_DURATION = 15
+# Each scenario lasts this many (45) telemetry updates.
+SCENARIO_DURATION = 45
 
 
 # Automatically progressing flight scenario sequence.
@@ -91,9 +91,9 @@ SCENARIO_TARGETS = {
 
 #Max measurement changes per telemtry update - the larger the value, the sooner the abnormal conditions appear
 SCENARIO_STEP_SIZES = {
-    "battery_temp_c": 2.5,
+    "battery_temp_c": 2.2,
     "wind_kt": 2.8,
-    "motor_temp_c": 3.2
+    "motor_temp_c": 2.2
 }
 
 

@@ -379,6 +379,8 @@ small {
 hr {
     border-color: var(--border) !important;
     opacity: 0.8;
+    margin-top: 0.5rem !important;
+    margin-bottom: 0.5rem !important;
 }
 
 /* Buttons */
@@ -742,11 +744,12 @@ hr {
     background: #151C26;
     border: 1px solid #273344;
     border-left: 3px solid #38BDF8;
-    border-radius: 8px;
-    padding: 13px 16px;
+    border-radius: 6px;
+    padding: 5px 12px;
     color: #94A3B8;
-    font-size: 13px;
-    margin: 8px 0 22px 0;
+    font-size: 12px;
+    line-height: 1.3;
+    margin: 3px 0 5px 0;
 }
 
 /* Status overview cards */
@@ -1115,7 +1118,7 @@ def live_dashboard():
 
         telemetry_card(
             telemetry_col1, "📏", "ALTITUDE",
-            f"{data['altitude_ft']:,}", "ft"
+            f"{data['altitude_ft']:,.0f}", "ft"
         )
         telemetry_card(
             telemetry_col2, "✈️", "AIRSPEED",
@@ -1126,7 +1129,7 @@ def live_dashboard():
 
         telemetry_card(
             telemetry_col1, "↕️", "VERTICAL SPEED",
-            data["vertical_speed_fpm"], "ft/min"
+            f"{data['vertical_speed_fpm']:,.2f}", "ft/min"
         )
         telemetry_card(
             telemetry_col2, "💨", "WIND SPEED",

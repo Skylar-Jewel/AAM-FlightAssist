@@ -159,8 +159,9 @@ else:
 
     if st.session_state.simulation_running:
         if st.sidebar.button(
-            "Stop Automatic Telemetry",
+            "Pause Automatic Telemetry",
             use_container_width=True,
+            key="pause_automatic_telemetry",
         ):
             st.session_state.simulation_running = False
             st.session_state.automatic_telemetry_stopped = True
@@ -182,7 +183,11 @@ else:
 
 
 #Reset telemetry but don't bypass AI report cooldown
-if st.sidebar.button("Reset Telemetry", use_container_width=True):
+if st.sidebar.button(
+    "Reset Telemetry",
+    use_container_width=True,
+    key="reset_telemetry",
+):
 
     if st.session_state.telemetry_mode == "Manual":
 
@@ -342,6 +347,36 @@ st.markdown("""
 [data-testid="stSidebar"] .stButton > button:not([kind="primary"]):hover {
     background-color: #20364C;
     border-color: #38BDF8;
+}
+
+/* Reset Telemetry button */
+div[class*="st-key-reset_telemetry"] button {
+    background-color: #DC2626 !important;
+    border: 1px solid #DC2626 !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+div[class*="st-key-reset_telemetry"] button:hover {
+    background-color: #991B1B !important;
+    border-color: #991B1B !important;
+    color: #FFFFFF !important;
+    -webkit-text-fill-color: #FFFFFF !important;
+}
+
+/* Pause Automatic Telemetry button */
+div[class*="st-key-pause_automatic_telemetry"] button {
+    background-color: #EAB308 !important;
+    border: 1px solid #EAB308 !important;
+    color: #111827 !important;
+    -webkit-text-fill-color: #111827 !important;
+}
+
+div[class*="st-key-pause_automatic_telemetry"] button:hover {
+    background-color: #CA8A04 !important;
+    border-color: #CA8A04 !important;
+    color: #111827 !important;
+    -webkit-text-fill-color: #111827 !important;
 }
 
 /* Sidebar spacing */
@@ -1521,11 +1556,26 @@ def historical_telemetry_graphs():
                 },
                 title="Temperature Trends",
             )
+            temp_fig.update_traces(
+                name="Battery",
+                selector={"name": "battery_temp_c"},
+            )
+            temp_fig.update_traces(
+                name="Motor",
+                selector={"name": "motor_temp_c"},
+            )
             temp_fig.update_layout(
                 template="plotly_dark",
                 height=320,
-                margin=dict(l=10, r=10, t=50, b=10),
+                margin=dict(l=10, r=10, t=50, b=45),
                 legend_title_text="",
+                legend=dict(
+                    orientation="h",
+                    yanchor="top",
+                    y=-0.22,
+                    xanchor="center",
+                    x=0.5,
+                ),
                 yaxis=dict(
                     range=[0, 100],
                     dtick=10,
@@ -1581,7 +1631,9 @@ def historical_telemetry_graphs():
                 title="Battery Charge",
             )
             battery_fig.update_traces(
-                line=dict(color="#22C55E", width=2)
+                line=dict(color="#22C55E", width=2),
+                fill="tozeroy",
+                fillcolor="rgba(34, 197, 94, 0.16)",
             )
             battery_fig.update_layout(
                 template="plotly_dark",
@@ -1616,11 +1668,36 @@ def historical_telemetry_graphs():
                 },
                 title="Airspeed & Wind",
             )
+            speed_fig.update_traces(
+                name="Airspeed",
+                selector={"name": "airspeed_kt"},
+            )
+            speed_fig.update_traces(
+                name="Wind",
+                selector={"name": "wind_kt"},
+            )
             speed_fig.update_layout(
                 template="plotly_dark",
                 height=320,
-                margin=dict(l=10, r=10, t=50, b=10),
+                margin=dict(l=10, r=10, t=50, b=45),
                 legend_title_text="",
+                legend=dict(
+                    orientation="h",
+                    yanchor="top",
+                    y=-0.22,
+                    xanchor="center",
+                    x=0.5,
+                ),
+                yaxis=dict(
+                    rangemode="tozero",
+                    dtick=10,
+                    minor=dict(
+                        tick0=0,
+                        dtick=5,
+                        showgrid=True,
+                        gridcolor="rgba(148, 163, 184, 0.12)",
+                    ),
+                ),
             )
             st.plotly_chart(
                 speed_fig,

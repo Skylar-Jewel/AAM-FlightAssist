@@ -43,7 +43,7 @@ Some optional folders or generated vector-store files may not be present in ever
 - Python 3.12 (the development environment used for this project)
 - An OpenRouter API key for AI-generated flight assessments
 - Internet access when calling the OpenRouter API
-- A Google Gemini API key only if the configured document-embedding/RAG workflow requires Gemini to create or refresh embeddings
+- Local Sentence Transformers embedding model for semantic document retrieval
 
 The telemetry simulator and deterministic monitoring logic are local application components. AI assessment generation requires access to the configured external model provider.
 
@@ -182,6 +182,26 @@ python test_openrouter.py
 
 This test contacts the configured API provider. It therefore requires a valid `OPENROUTER_API_KEY`, internet access, and an available model/provider account. API usage may incur charges depending on the provider and account.
 
+## Future Work
+
+Future development of AAM FlightAssist AI will focus on expanding its flight monitoring capabilities, improving assessment accuracy, and strengthening its integration with real-world AAM operations.
+
+Potential areas of development include:
+
+- **Real-Time Flight Data Integration:** Integrate live telemetry feeds and aircraft system data to support continuous flight monitoring and real-time assessment of abnormal operating conditions.
+- **Enhanced Monitoring Engine:** Expand anomaly detection capabilities to identify abnormal flight behavior, unexpected system conditions, and potential component failures.
+- **Expanded Aviation Knowledge Base:** Incorporate additional FAA publications, aircraft documentation, operational guidelines, and emergency procedures to improve the relevance and coverage of AI-generated assessments.
+- **Improved AI Decision Support:** Refine scenario analysis and recommendations to provide more context-aware, structured, and actionable guidance for pilots and AAM operators.
+- **Multi-Aircraft Support:** Expand the application to accommodate different eVTOL platforms and aircraft configurations, accounting for variations in flight characteristics, operating limitations, and system architectures.
+- **Testing and Validation:** Conduct additional testing using simulated flight scenarios, historical telemetry, and operational data to evaluate system reliability, assessment consistency, and monitoring performance.
+- **Deployment and Scalability:** Explore multi-region cloud deployment, improved system availability, and scalable infrastructure to support future demonstrations and operational use.
+- **Interactive AI Flight Assistant:** Develop an integrated conversational chatbot that allows pilots and operators to ask questions about aircraft conditions, flight assessments, emergency procedures, and aviation reference materials.
+- **Real-Time Decision Support:** Expand the system beyond assessment generation to provide context-aware decision support, including prioritized response options, recommended actions, and continuously updated assessments as flight conditions change.
+- **Weather Intelligence and Mapping:** Integrate interactive maps with real-time weather data, radar, severe weather alerts, and forecast overlays to help operators visualize environmental hazards and evaluate potential impacts on flight operations.
+- **Route Planning and Risk Visualization:** Introduce map-based route visualization with weather overlays, hazard identification, and geographic risk indicators to support flight planning and situational awareness.
+
+The long-term goal is to develop AAM FlightAssist AI into a comprehensive flight monitoring and decision-support platform that helps AAM operators recognize abnormal conditions, understand potential risks, and make more informed decisions during unexpected flight situations.
+
 ## Deployment notes (Google Cloud Run)
 
 The application can be deployed as a containerized Streamlit service on Google Cloud Run. The deployed service must receive its API credentials through secure configuration; do not copy a local `.env` file into the image or commit it to the repository.
@@ -210,8 +230,35 @@ This is an illustrative deployment command. It assumes the repository's Cloud Ru
 
 ## Security and safety considerations
 
-- Never commit `.env`, API keys, access tokens, private keys, or cloud service-account credentials!!!
+- Never commit `.env`, API keys, access tokens, private keys, or cloud service-account credentials!
 - Use Google Secret Manager or an equivalent secret manager for deployed credentials.
 - Restrict cloud IAM permissions to the minimum required by the application.
 - Treat generated AI output as advisory text that may be incomplete or incorrect.
 - The simulated thresholds are software demonstration values and are not approved aircraft specifications.
+
+## Technologies and Third-Party Acknowledgments
+
+AAM FlightAssist AI was developed by our team during the Florida Poly High-Tech Showcase AI Hackathon. The following technologies, libraries, APIs, and services were used in the development and deployment of the application.
+
+| Technology | Description |
+|---|---|
+| Python | Core application development and backend logic |
+| Streamlit | Interactive web application and dashboard |
+| OpenRouter API | API access and integration with large language models |
+| Anthropic Claude Sonnet 5.5 (`anthropic/claude-sonnet-5.5`) | AI-powered flight scenario analysis and assessment generation |
+| Sentence Transformers | Local text embedding generation for semantic search and document retrieval |
+| Retrieval-Augmented Generation (RAG) | Retrieval architecture for incorporating relevant aviation reference materials into AI assessments |
+| Requests | HTTP communication and API requests |
+| python-dotenv | Environment variable and configuration management |
+| Pandas | Data processing and telemetry data handling |
+| Plotly | Interactive flight telemetry visualizations |
+| Google Cloud Run | Containerized application hosting and cloud deployment |
+
+### Original Development
+
+The application's architecture, monitoring engine, flight assessment workflows, retrieval pipeline, user interface, and system integrations were developed by our team during the hackathon. Third-party technologies and services were incorporated to support the implementation of our original solution.
+
+All third-party software, libraries, APIs, AI models, and services are subject to their respective licenses and terms of use.
+
+
+
